@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리 반 마술 연습 일지</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f8fafc;
+        }
+        .step-transition {
+            transition: all 0.4s ease-out;
+        }
+        .hidden-step {
+            display: none;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        .active-step {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .journal-card {
+            border-left: 5px solid #6366f1;
+        }
+        .magic-bg {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+        }
+        .emotion-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 0.75rem;
+        }
+        .date-divider {
+            position: relative;
+            text-align: center;
+        }
+        .date-divider::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: #e2e8f0;
+            z-index: 1;
+        }
+        .date-label {
+            position: relative;
+            z-index: 2;
+            background: #f8fafc;
+            padding: 0 1rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div id="app" class="max-w-4xl mx-auto">
+        
+        <!-- WRITING SECTION -->
+        <div id="writing-section" class="space-y-6">
+            <div class="bg-white rounded-3xl shadow-2xl overflow-hidden border-4 border-indigo-50">
+                <div class="magic-bg p-8 text-white text-center">
+                    <h1 class="text-3xl font-bold mb-2">🪄 우리 반 마술 연습 일지</h1>
+                    <p class="text-indigo-100">오늘의 노력을 마법 같은 기록으로 남겨요</p>
+                </div>
+
+                <div class="p-6 md:p-10">
+                    <!-- Step 0: User Info -->
+                    <div id="step0" class="step-transition active-step">
+                        <div class="max-w-md mx-auto text-center">
+                            <h2 class="text-xl font-bold mb-6 text-gray-800">반가워요! 정보를 입력해주세요.</h2>
+                            <div class="flex flex-col gap-4 mb-8">
+                                <div class="text-left">
+                                    <label class="block text-sm font-bold text-gray-500 mb-2 ml-1">출석 번호</label>
+                                    <input type="number" id="user-number" class="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition" placeholder="예: 7">
+                                </div>
+                                <div class="text-left">
+                                    <label class="block text-sm font-bold text-gray-500 mb-2 ml-1">이름</label>
+                                    <input type="text" id="user-name" class="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition" placeholder="성함을 입력하세요">
+                                </div>
+                            </div>
+                            <button onclick="checkUserInfo()" class="w-full py-4 magic-bg text-white rounded-2xl font-bold text-lg hover:scale-[1.02] active:scale-95 shadow-lg transition-all mb-8">연습 일지 쓰러 가기</button>
+                            
+                            <div class="pt-8 border-t border-gray-100">
+                                <p class="text-xs text-gray-400 mb-3 font-medium">관리자 모드 접속 (메시지 확인용)</p>
+                                <div class="flex gap-2 max-w-xs mx-auto">
+                                    <input type="password" id="admin-pw" class="flex-1 p-2 bg-gray-100 border border-gray-200 rounded-lg text-sm outline-none focus:border-indigo-300" placeholder="비밀번호">
+                                    <button onclick="checkAdmin()" class="px-4 py-2 bg-gray-500 text-white rounded-lg text-xs font-bold hover:bg-gray-700 transition">확인</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 1: Feelings Selection -->
+                    <div id="step1" class="step-transition hidden-step">
+                        <h2 class="text-xl font-bold mb-8 text-center text-gray-800 leading-tight">
+                            <span id="display-user-name" class="text-indigo-600"></span>님,<br>오늘 마술 연습 후 기분은 어떤가요?
+                        </h2>
+                        <div class="emotion-grid" id="emotion-buttons" class="mb-8"></div>
+                        
+                        <div class="mt-10 pt-6 border-t border-gray-100 flex justify-center">
+                            <button onclick="goToStep(0)" class="flex items-center gap-2 px-6 py-2 text-gray-400 hover:text-indigo-500 font-bold transition">
+                                <span>←</span> 이름 수정하기
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Writing -->
+                    <div id="step2" class="step-transition hidden-step">
+                        <div class="mb-6 flex items-center gap-3">
+                            <span id="selected-emoji" class="text-5xl"></span>
+                            <div>
+                                <p class="text-sm font-bold text-indigo-500 uppercase tracking-widest">Feeling Status</p>
+                                <h2 class="text-2xl font-bold text-gray-800"><span id="selected-feeling-text"></span> 기분이 든 이유</h2>
+                            </div>
+                        </div>
+                        
+                        <!-- Essential Reason -->
+                        <div class="relative mb-6">
+                            <label class="block text-sm font-bold text-gray-400 mb-2 ml-1">기록하기 (필수 - 50자 이상)</label>
+                            <textarea id="reason-textarea" class="w-full h-48 p-6 border-2 border-indigo-100 rounded-3xl focus:border-indigo-400 focus:bg-white bg-indigo-50/30 outline-none resize-none text-lg leading-relaxed transition" placeholder="연습 과정에서 있었던 일과 느낀 점을 정성껏 적어보세요..."></textarea>
+                            <div id="char-count" class="absolute bottom-4 right-6 font-bold text-indigo-300 text-sm">0 / 50</div>
+                        </div>
+
+                        <!-- Optional Friend Shoutout -->
+                        <div class="mb-2">
+                            <label class="block text-sm font-bold text-indigo-400 mb-2 ml-1">친구에게 전하는 마음 (선택 - 관리자만 볼 수 있어요)</label>
+                            <textarea id="friend-textarea" class="w-full h-24 p-5 border-2 border-emerald-100 rounded-2xl focus:border-emerald-400 focus:bg-white bg-emerald-50/20 outline-none resize-none text-base leading-relaxed transition" placeholder="격려나 고마움을 표현하고 싶은 친구가 있으면 적어봅시다."></textarea>
+                        </div>
+
+                        <div id="warning-msg" class="hidden p-4 mb-4 bg-red-50 border-2 border-red-100 text-red-600 rounded-2xl text-sm font-bold animate-pulse">
+                            📍 띄어쓰기를 포함하여 50자 이상으로 정성껏 작성해주세요!
+                        </div>
+
+                        <div class="mt-8 flex justify-between items-center">
+                            <button onclick="goToStep(1)" class="flex items-center gap-2 px-6 py-2 text-gray-400 hover:text-indigo-500 font-bold transition">
+                                <span>←</span> 감정 다시 선택하기
+                            </button>
+                            <button onclick="submitJournal()" class="px-10 py-4 magic-bg text-white rounded-2xl font-bold text-lg hover:scale-105 active:scale-95 shadow-xl transition-all">기록 저장하기</button>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Success -->
+                    <div id="step3" class="step-transition hidden-step text-center py-10">
+                        <div class="inline-block p-6 bg-indigo-50 rounded-full mb-6">
+                            <span class="text-6xl">✨</span>
+                        </div>
+                        <h2 class="text-2xl font-black text-gray-800 mb-2">기록이 마법처럼 저장되었어요!</h2>
+                        <p class="text-gray-500 mb-10">이제 친구들의 연습 일지를 보러 가볼까요?</p>
+                        <button onclick="viewBoard()" class="w-full py-5 bg-indigo-900 text-white rounded-2xl font-bold text-xl hover:bg-black transition shadow-2xl">우리 반 게시판으로 이동하기 🚀</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOARD SECTION -->
+        <div id="board-section" class="hidden space-y-6">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4 px-2">
+                <div>
+                    <h2 class="text-3xl font-black text-indigo-900 flex items-center gap-3">
+                        <span class="text-4xl">🏆</span> 마술 연습 게시판 <span id="admin-badge" class="hidden text-xs bg-red-100 text-red-600 px-2 py-1 rounded-full font-bold">관리자</span>
+                    </h2>
+                    <p class="text-indigo-500 font-medium">우리 반 친구들의 노력을 응원해요!</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="resetToHome()" class="px-6 py-3 bg-white border-2 border-indigo-100 text-indigo-600 rounded-2xl font-bold hover:bg-indigo-50 transition shadow-sm">새 일지 쓰기</button>
+                    <button id="logout-btn" onclick="logoutAdmin()" class="hidden px-6 py-3 bg-red-50 text-red-600 rounded-2xl font-bold border-2 border-red-100 hover:bg-red-100 transition shadow-sm">로그아웃</button>
+                </div>
+            </div>
+            <!-- 일지 리스트 컨테이너 -->
+            <div id="journal-history" class="space-y-12 pb-20"></div>
+        </div>
+    </div>
+
+    <script>
+        // 전역 상태 관리
+        let selectedEmotionData = { name: '', emoji: '' };
+        let currentUser = { number: '', name: '' };
+        let records = [];
+        let isAdmin = false;
+
+        const emotions = [
+            { name: '기쁨', emoji: '😄', color: 'yellow' },
+            { name: '유쾌', emoji: '😆', color: 'orange' },
+            { name: '설렘', emoji: '🥰', color: 'pink' },
+            { name: '만족', emoji: '😌', color: 'emerald' },
+            { name: '덤덤함', emoji: '😐', color: 'gray' },
+            { name: '불안', emoji: '😟', color: 'blue' },
+            { name: '걱정스러운', emoji: '😥', color: 'teal' },
+            { name: '흥미로운', emoji: '🧐', color: 'lime' },
+            { name: '자랑스러움', emoji: '😤', color: 'rose' },
+            { name: '슬픔', emoji: '😢', color: 'cyan' },
+            { name: '화남', emoji: '😡', color: 'red' },
+            { name: '좌절', emoji: '😫', color: 'stone' },
+            { name: '뿌듯함', emoji: '🤩', color: 'amber' },
+            { name: '자신있는', emoji: '😎', color: 'indigo' },
+            { name: '무서운', emoji: '😨', color: 'purple' }
+        ];
+
+        const writingSection = document.getElementById('writing-section');
+        const boardSection = document.getElementById('board-section');
+        const steps = [document.getElementById('step0'), document.getElementById('step1'), document.getElementById('step2'), document.getElementById('step3')];
+        const textarea = document.getElementById('reason-textarea');
+        const friendTextarea = document.getElementById('friend-textarea');
+        const charCount = document.getElementById('char-count');
+        const warningMsg = document.getElementById('warning-msg');
+        const emotionContainer = document.getElementById('emotion-buttons');
+
+        function initEmotions() {
+            emotionContainer.innerHTML = emotions.map(e => `
+                <button onclick="selectEmotion('${e.name}', '${e.emoji}')" 
+                        class="p-4 bg-${e.color}-50 border-2 border-${e.color}-100 rounded-2xl hover:border-${e.color}-400 hover:bg-${e.color}-100 transition group text-center flex flex-col items-center shadow-sm">
+                    <span class="text-4xl block mb-2 group-hover:scale-110 transition-transform">${e.emoji}</span>
+                    <span class="font-bold text-${e.color}-800 text-sm">${e.name}</span>
+                </button>
+            `).join('');
+        }
+
+        textarea.addEventListener('input', () => {
+            const length = textarea.value.length;
+            charCount.textContent = `${length} / 50`;
+            if (length >= 50) {
+                warningMsg.classList.add('hidden');
+                textarea.classList.remove('border-red-300');
+            }
+        });
+
+        function checkUserInfo() {
+            const num = document.getElementById('user-number').value.trim();
+            const name = document.getElementById('user-name').value.trim();
+            if (!num || !name) { alert("번호와 이름을 모두 적어주세요!"); return; }
+            currentUser = { number: num, name: name };
+            document.getElementById('display-user-name').textContent = name;
+            goToStep(1);
+        }
+
+        function checkAdmin() {
+            const pwInput = document.getElementById('admin-pw');
+            if (pwInput.value === '3895') {
+                isAdmin = true;
+                document.getElementById('admin-badge').classList.remove('hidden');
+                document.getElementById('logout-btn').classList.remove('hidden');
+                pwInput.value = '';
+                updateHistoryUI();
+                viewBoard();
+            } else { alert("비밀번호가 틀렸습니다!"); }
+        }
+
+        function logoutAdmin() {
+            isAdmin = false;
+            document.getElementById('admin-badge').classList.add('hidden');
+            document.getElementById('logout-btn').classList.add('hidden');
+            updateHistoryUI();
+            resetToHome();
+        }
+
+        /**
+         * 삭제 기능 로직 강화:
+         * 1. recordId를 문자열에서 숫자로 확실하게 변환합니다.
+         * 2. filter 조건식을 더 명확히 작성했습니다.
+         * 3. 삭제 후 화면을 강제로 다시 그립니다.
+         */
+        window.deleteRecord = function(targetId) {
+            if (confirm("이 기록을 정말 삭제하시겠습니까?")) {
+                const numericId = Number(targetId);
+                const initialLength = records.length;
+                
+                // 해당 ID가 아닌 것들만 남김
+                records = records.filter(item => item.id !== numericId);
+                
+                if (records.length < initialLength) {
+                    console.log("Record deleted:", numericId);
+                    updateHistoryUI();
+                } else {
+                    console.error("Failed to find record to delete:", numericId);
+                }
+            }
+        };
+
+        function selectEmotion(name, emoji) {
+            selectedEmotionData = { name, emoji };
+            document.getElementById('selected-emoji').textContent = emoji;
+            document.getElementById('selected-feeling-text').textContent = name;
+            goToStep(2);
+        }
+
+        function goToStep(idx) {
+            steps.forEach((s, i) => {
+                if (i === idx) { s.classList.remove('hidden-step'); s.classList.add('active-step'); }
+                else { s.classList.add('hidden-step'); s.classList.remove('active-step'); }
+            });
+            if(idx === 1) initEmotions();
+        }
+
+        function submitJournal() {
+            const content = textarea.value;
+            const friendContent = friendTextarea.value;
+            
+            if (content.length < 50) {
+                warningMsg.classList.remove('hidden');
+                textarea.classList.add('border-red-300');
+                textarea.focus();
+                return;
+            }
+
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth() + 1;
+            const date = now.getDate();
+            const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
+            const day = dayNames[now.getDay()];
+            
+            const dateString = `${year}년 ${month}월 ${date}일 (${day})`;
+            const timeString = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+            
+            // 고유 ID 생성 (초 단위까지 포함된 타임스탬프)
+            const uniqueId = now.getTime();
+
+            const newRecord = {
+                id: uniqueId,
+                userInfo: { ...currentUser },
+                emotion: { ...selectedEmotionData },
+                content: content,
+                friendShoutout: friendContent,
+                date: dateString,
+                time: timeString,
+                timestamp: uniqueId
+            };
+            
+            records.unshift(newRecord); 
+            updateHistoryUI();
+            goToStep(3);
+        }
+
+        function updateHistoryUI() {
+            const historyContainer = document.getElementById('journal-history');
+            
+            if (records.length === 0) {
+                historyContainer.innerHTML = '<div class="bg-white p-12 rounded-3xl text-center text-gray-300 font-bold border-4 border-dashed">아직 기록된 일지가 없습니다.</div>';
+                return;
+            }
+
+            // 날짜별 그룹화
+            const groupedRecords = records.reduce((groups, record) => {
+                const dateKey = record.date;
+                if (!groups[dateKey]) {
+                    groups[dateKey] = [];
+                }
+                groups[dateKey].push(record);
+                return groups;
+            }, {});
+
+            // 날짜 내림차순 정렬
+            const sortedDates = Object.keys(groupedRecords).sort((a, b) => {
+                const timeA = groupedRecords[a][0].timestamp;
+                const timeB = groupedRecords[b][0].timestamp;
+                return timeB - timeA;
+            });
+
+            // HTML 생성
+            let finalHtml = "";
+
+            sortedDates.forEach(date => {
+                let cardsHtml = groupedRecords[date].map(r => `
+                    <div class="bg-white p-6 rounded-3xl shadow-sm journal-card border border-indigo-50 relative flex flex-col gap-3 hover:shadow-md transition-shadow">
+                        ${isAdmin ? `
+                        <button onclick="window.deleteRecord('${r.id}')" 
+                                class="absolute top-4 right-4 w-8 h-8 bg-red-50 text-red-500 rounded-full flex items-center justify-center hover:bg-red-500 hover:text-white transition-all font-bold z-20 shadow-sm" 
+                                title="기록 삭제">
+                            ×
+                        </button>
+                        ` : ''}
+                        
+                        <div class="flex justify-between items-start">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-black text-sm">${r.userInfo.number}</div>
+                                <div>
+                                    <h3 class="font-black text-gray-800">${r.userInfo.name}</h3>
+                                    <span class="text-[10px] font-bold text-gray-300 uppercase">${r.time} 작성</span>
+                                </div>
+                            </div>
+                            <div class="flex flex-col items-end">
+                                <span class="text-3xl">${r.emotion.emoji}</span>
+                                <span class="text-[10px] font-bold text-indigo-400 mt-1">${r.emotion.name}</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 p-4 rounded-2xl text-gray-700 text-sm whitespace-pre-wrap leading-relaxed min-h-[80px]">
+                            ${r.content}
+                        </div>
+
+                        ${(isAdmin && r.friendShoutout) ? `
+                        <div class="bg-emerald-50/50 p-4 rounded-2xl border-l-4 border-emerald-400 mt-auto">
+                            <p class="text-[10px] font-black text-emerald-500 mb-1 uppercase tracking-tighter">💌 친구에게 전하는 말 (관리자 전용)</p>
+                            <p class="text-emerald-900 text-sm font-medium italic">"${r.friendShoutout}"</p>
+                        </div>
+                        ` : ''}
+                    </div>
+                `).join('');
+
+                finalHtml += `
+                <div class="space-y-6">
+                    <div class="date-divider">
+                        <span class="date-label text-indigo-900 font-black text-lg flex items-center justify-center gap-2">
+                            📅 ${date}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        ${cardsHtml}
+                    </div>
+                </div>
+                `;
+            });
+
+            historyContainer.innerHTML = finalHtml;
+        }
+
+        function viewBoard() {
+            writingSection.classList.add('hidden');
+            boardSection.classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetToHome() {
+            textarea.value = '';
+            friendTextarea.value = '';
+            charCount.textContent = '0 / 50';
+            warningMsg.classList.add('hidden');
+            textarea.classList.remove('border-red-300');
+            boardSection.classList.add('hidden');
+            writingSection.classList.remove('hidden');
+            goToStep(0); 
+        }
+    </script>
+</body>
+</html>
