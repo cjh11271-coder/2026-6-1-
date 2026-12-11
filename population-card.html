@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>나라의 인구 카드</title>
+<style>
+  :root {
+    --font: 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #d1d5db;
+    --male: #3b82f6;
+    --female: #f472b6;
+    --young: #4a86c5;
+    --adult: #2e8b57;
+    --old: #f07f8f;
+    --accent: #4f46e5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: var(--font); color: var(--ink);
+    background: #eef2f7;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: #fff; border-bottom: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 10px 16px;
+  }
+  .topbar .brand { font-weight: 800; margin-right: auto; font-size: 17px; }
+  .btn {
+    font-family: inherit; font-size: 14px; font-weight: 700;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 8px 12px; border-radius: 10px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  }
+  .btn:hover { background: #f3f4f6; }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.primary:hover { background: #4338ca; }
+  .btn.site { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+  .btn.site:hover { background: #d1fae5; }
+  .btn.padlet { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+  .btn.small { padding: 5px 9px; font-size: 13px; }
+
+  .sheet {
+    max-width: 920px; margin: 20px auto 60px; background: #fff;
+    border: 3px double #333; padding: 0;
+    box-shadow: 0 10px 30px rgba(0,0,0,.08);
+  }
+  .head {
+    display: grid; grid-template-columns: 220px 1fr 280px;
+    border-bottom: 2px solid #333;
+  }
+  .head > div { padding: 12px; }
+  .head .flagbox { border-right: 1px solid #333; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .head .titlebox { border-right: 1px solid #333; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+  .titlebox .title { font-size: 30px; font-weight: 800; display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
+  .titlebox .title input { width: 170px; font-size: 24px; text-align: center; font-weight: 700; }
+  .titlebox .sub { margin-top: 8px; color: #374151; }
+  .infobox { display: flex; flex-direction: column; gap: 8px; justify-content: center; font-size: 15px; }
+  .infobox label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .infobox input[type=text] { flex: 1; min-width: 0; }
+  .sets { display: inline-flex; gap: 4px; }
+  .sets label { cursor: pointer; }
+  .sets input { display: none; }
+  .sets span {
+    display: inline-block; width: 30px; text-align: center; padding: 3px 0;
+    border: 1px solid var(--line); border-radius: 8px; font-weight: 800;
+  }
+  .sets input:checked + span { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  input[type=text], textarea {
+    font-family: inherit; font-size: 16px; color: var(--ink);
+    border: none; border-bottom: 2px solid #9ca3af; background: #f9fafb;
+    padding: 4px 6px; outline: none; border-radius: 4px 4px 0 0;
+  }
+  input[type=text]:focus, textarea:focus { border-bottom-color: var(--accent); background: #eef2ff; }
+
+  .body { padding: 16px 22px 26px; }
+  .q { margin: 14px 0; }
+  .q h3 { margin: 0 0 8px; font-size: 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .inline-field { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; flex-wrap: wrap; }
+  .inline-field input { width: 230px; font-size: 18px; text-align: right; }
+  .inline-field input.short { width: 130px; }
+  .hint { font-size: 13px; color: var(--muted); font-weight: 400; }
+  .reading { font-size: 13px; color: var(--accent); font-weight: 700; }
+
+  /* ---------- 인구 피라미드 ---------- */
+  .pyr-wrap { overflow-x: auto; padding-bottom: 4px; }
+  .pyr { display: inline-block; border: 1px solid #333; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .pyr-head, .pyr-row { display: flex; }
+  .pyr-head div { text-align: center; font-size: 13px; font-weight: 700; padding: 3px 0; border-bottom: 1px solid #333; }
+  .pyr-head .m { color: #1d4ed8; }
+  .pyr-head .f { color: #be185d; }
+  .side { display: flex; }
+  .side.male { flex-direction: row-reverse; }
+  .cell {
+    width: 15px; height: 21px; border-right: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb;
+    cursor: pointer; background: #fff;
+  }
+  .pyr-row:nth-child(even) .cell { background: #f7f7f7; }
+  .side.male .cell { border-right: none; border-left: 1px solid #e5e7eb; }
+  .side.male .cell.major { border-left: 1px solid #b6bcc6; }
+  .side.female .cell.major { border-right: 1px solid #b6bcc6; }
+  .side.male .cell.big { border-left: 1.5px solid #6b7280; }
+  .side.female .cell.big { border-right: 1.5px solid #6b7280; }
+  .side.male .cell.on { background: var(--male) !important; }
+  .side.female .cell.on { background: var(--female) !important; }
+  .side.male .cell.hov { background: #bfdbfe !important; }
+  .side.female .cell.hov { background: #fbcfe8 !important; }
+  .side.male .cell.on.hov { background: #2563eb !important; }
+  .side.female .cell.on.hov { background: #ec4899 !important; }
+  .age {
+    width: 74px; text-align: center; font-size: 13px; line-height: 21px; height: 21px;
+    border-left: 1px solid #333; border-right: 1px solid #333; border-bottom: 1px solid #e5e7eb;
+    font-style: italic; background: #fff;
+  }
+  .val { width: 44px; font-size: 12px; line-height: 21px; color: var(--muted); text-align: center; height: 21px; border-bottom: 1px solid #f1f1f1; }
+  .val.has { color: var(--ink); font-weight: 700; }
+  .pyr-axis { display: flex; font-size: 11px; color: #4b5563; height: 18px; }
+  .pyr-axis .side { position: relative; height: 18px; }
+  .pyr-axis span { position: absolute; transform: translateX(-50%); top: 2px; }
+  .pyr-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 8px; }
+  .pyr-total { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #f3f4f6; }
+  .pyr-total.ok { background: #dcfce7; color: #166534; }
+  .pyr-total.warn { background: #fef3c7; color: #92400e; }
+
+  /* ---------- 연령별 인구 구조 ---------- */
+  .ages { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #333; }
+  .ages > div { border-right: 1px solid #333; }
+  .ages > div:last-child { border-right: none; }
+  .ages .h { color: #fff; text-align: center; font-weight: 800; padding: 6px; font-size: 15px; }
+  .ages .h small { display: block; font-weight: 400; font-size: 12px; opacity: .9; }
+  .ages .b { padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 18px; font-weight: 700; }
+  .ages .b input { width: 90px; text-align: right; font-size: 18px; }
+  .ages .calc { text-align: center; font-size: 12px; color: var(--muted); padding: 0 6px 8px; min-height: 22px; }
+
+  /* ---------- 질문 ---------- */
+  .ans { width: 100%; min-height: 64px; border: 2px solid #333; border-bottom-width: 3px; border-right-width: 3px; border-radius: 4px; resize: vertical; padding: 8px 10px; }
+  .ans:focus { border-color: var(--accent); }
+  .sub-q { margin: 12px 0 4px 8px; font-weight: 700; font-size: 15px; }
+  .choice { display: flex; gap: 10px; margin: 4px 0 0 8px; }
+  .choice label { cursor: pointer; }
+  .choice input { display: none; }
+  .choice span { display: inline-block; padding: 10px 22px; border: 2px solid #333; border-radius: 10px; font-weight: 700; }
+  .choice input:checked + span { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .choice label:nth-child(1) input:checked + span { background: var(--young); border-color: var(--young); }
+  .choice label:nth-child(2) input:checked + span { background: var(--old); border-color: var(--old); }
+
+  /* ---------- 국기 그리기 ---------- */
+  #flag { width: 192px; height: 128px; border: 1px solid #333; background: #fff; cursor: crosshair; touch-action: none; }
+  .flag-tools { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; max-width: 196px; }
+  .swatch { width: 20px; height: 20px; border-radius: 50%; border: 1px solid #9ca3af; cursor: pointer; padding: 0; }
+  .swatch.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .tool { font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-family: inherit; }
+  .tool.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .flag-label { font-size: 13px; color: var(--muted); }
+
+  .finish { text-align: center; margin-top: 26px; }
+  .finish .btn { font-size: 18px; padding: 14px 30px; }
+
+  /* ---------- 모달 ---------- */
+  .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: none; z-index: 50; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 30px 12px; }
+  .modal-bg.show { display: flex; }
+  .modal { background: #fff; border-radius: 18px; max-width: 760px; width: 100%; padding: 22px; }
+  .modal h2 { margin: 0 0 6px; }
+  .steps { background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 10px 30px; font-size: 14px; line-height: 1.8; }
+  .missing { background: #fef3c7; color: #92400e; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin: 10px 0; }
+  .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .preview { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .preview textarea { width: 100%; height: 340px; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; background: #f9fafb; }
+  .preview img { width: 100%; border: 1px solid var(--line); border-radius: 8px; }
+  .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 15px; z-index: 60; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 760px) {
+    .head { grid-template-columns: 1fr; }
+    .head > div { border-right: none !important; border-bottom: 1px solid #333; }
+    .preview { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">🌏 나라의 인구 카드</div>
+  <a class="btn site" href="https://www.populationpyramids.org/population-density-by-country" target="_blank" rel="noopener">🔎 인구 밀도 조사 사이트</a>
+  <a class="btn site" href="https://www.populationpyramid.net/" target="_blank" rel="noopener">📊 인구 피라미드 조사 사이트</a>
+  <a class="btn padlet" href="https://padlet.com/ipad316283/padlet-s0269tb1aamld99iyga5" target="_blank" rel="noopener">📌 패들렛</a>
+  <button class="btn" id="resetBtn" type="button">🗑️ 처음부터</button>
+</div>
+
+<div class="sheet">
+  <div class="head">
+    <div class="flagbox">
+      <div class="flag-label">국기 그리기</div>
+      <canvas id="flag" width="360" height="240"></canvas>
+      <div class="flag-tools" id="swatches"></div>
+      <div class="flag-tools">
+        <button class="tool sel" data-tool="fill" type="button">🪣 채우기</button>
+        <button class="tool" data-tool="pen" type="button">✏️ 펜</button>
+        <button class="tool" data-tool="eraser" type="button">🧽 지우개</button>
+      </div>
+      <div class="flag-tools">
+        <button class="tool" data-size="4" type="button">가늘게</button>
+        <button class="tool sel" data-size="10" type="button">보통</button>
+        <button class="tool" data-size="24" type="button">굵게</button>
+        <button class="tool" id="flagUndo" type="button">↩️</button>
+        <button class="tool" id="flagClear" type="button">🧹</button>
+      </div>
+    </div>
+    <div class="titlebox">
+      <div class="title"><input type="text" id="country" data-key="country" placeholder="나라 이름"><span>인구 카드</span></div>
+      <div class="sub">나라의 인구 특징을 조사하라!</div>
+    </div>
+    <div class="infobox">
+      <label>▶ 이름 : <input type="text" id="name" data-key="name" placeholder="번호와 이름"></label>
+      <label>▶ 내가 조사한 나라 : <input type="text" id="country2" placeholder="나라 이름"></label>
+      <label>▶ 나라의 세트 :
+        <span class="sets">
+          <label><input type="radio" name="set" value="A"><span>A</span></label>
+          <label><input type="radio" name="set" value="B"><span>B</span></label>
+          <label><input type="radio" name="set" value="C"><span>C</span></label>
+        </span>
+      </label>
+    </div>
+  </div>
+
+  <div class="body">
+    <div class="q">
+      <div class="inline-field">1. 인구수 : <input type="text" id="population" data-key="population" inputmode="numeric" placeholder="예) 51,700,000"> 명</div>
+    </div>
+    <div class="q">
+      <div class="inline-field">2. 인구 밀도 : 약 <input type="text" class="short" id="density" data-key="density" inputmode="decimal" placeholder="예) 515"> 명 / ㎢
+        <a class="btn site small" href="https://www.populationpyramids.org/population-density-by-country" target="_blank" rel="noopener">🔎 조사하러 가기</a>
+      </div>
+    </div>
+
+    <div class="q">
+      <h3>3. 인구 피라미드
+        <a class="btn site small" href="https://www.populationpyramid.net/" target="_blank" rel="noopener">📊 조사하러 가기</a>
+      </h3>
+      <div class="hint">👉 칸 하나 = <b>0.5%</b>예요. 조사한 비율에 가장 가까운 칸을 클릭하면 가운데부터 그 칸까지 색칠돼요. (예: 3.3% → 3.5% 칸, 3.2% → 3% 칸) &nbsp;마지막 칸을 한 번 더 누르면 한 칸 줄어들어요.</div>
+      <div class="pyr-tools">
+        <span class="reading" id="reading">칸 위에 마우스를 올려 보세요.</span>
+        <span class="pyr-total" id="pyrTotal">합계 0%</span>
+        <button class="btn small" id="pyrClear" type="button">피라미드 지우기</button>
+      </div>
+      <div class="pyr-wrap"><div class="pyr" id="pyr"></div></div>
+    </div>
+
+    <div class="q">
+      <h3>4. 연령별 인구 구조</h3>
+      <div class="ages">
+        <div>
+          <div class="h" style="background:var(--young)">유소년층 비율<small>0~14세</small></div>
+          <div class="b"><input type="text" id="young" data-key="young" inputmode="decimal"> %</div>
+          <div class="calc" id="calcYoung"></div>
+        </div>
+        <div>
+          <div class="h" style="background:var(--adult)">청장년층 비율<small>15~64세</small></div>
+          <div class="b"><input type="text" id="adult" data-key="adult" inputmode="decimal"> %</div>
+          <div class="calc" id="calcAdult"></div>
+        </div>
+        <div>
+          <div class="h" style="background:var(--old)">노년층 비율<small>65세 이상</small></div>
+          <div class="b"><input type="text" id="old" data-key="old" inputmode="decimal"> %</div>
+          <div class="calc" id="calcOld"></div>
+        </div>
+      </div>
+      <div class="hint" id="ageSum" style="margin-top:6px"></div>
+    </div>
+
+    <div class="q">
+      <h3>5. 조사한 내용을 바탕으로 답해 봅시다.</h3>
+      <div class="sub-q">① 가장 넓게 나타난 연령 구간</div>
+      <textarea class="ans" id="a1" data-key="a1" placeholder="예) 남자, 여자 모두 40~44세 구간이 가장 넓어요."></textarea>
+      <div class="sub-q">② 유소년층과 노년층 중 비율이 더 높은 쪽은?</div>
+      <div class="choice">
+        <label><input type="radio" name="a2" value="유소년층"><span>유소년층</span></label>
+        <label><input type="radio" name="a2" value="노년층"><span>노년층</span></label>
+      </div>
+      <div class="sub-q">③ 이 나라의 인구 구조에서 발견한 특징을 한 문장으로 써 봅시다.</div>
+      <textarea class="ans" id="a3" data-key="a3" placeholder="이 나라의 인구 구조는 ..."></textarea>
+    </div>
+
+    <div class="finish">
+      <button class="btn primary" id="doneBtn" type="button">✅ 작성 완료! 패들렛에 올리기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 완료 모달 -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h2>🎉 다 썼어요! 패들렛에 올려 볼까요?</h2>
+    <div id="missing"></div>
+    <ol class="steps">
+      <li><b>🖼️ 카드 그림 복사</b>를 누르고, <b>📌 패들렛 열기</b>를 눌러요.</li>
+      <li>패들렛에서 <b>＋</b> 버튼을 눌러 새 게시물을 만들고, 게시물 안에서 <b>Ctrl + V</b> 로 붙여넣어요.</li>
+      <li>다시 이 창으로 와서 <b>📝 글 복사</b>를 누르고, 게시물 본문에 <b>Ctrl + V</b> 로 붙여넣은 뒤 게시해요.</li>
+    </ol>
+    <div class="modal-actions">
+      <button class="btn primary" id="copyImg" type="button">🖼️ 카드 그림 복사</button>
+      <button class="btn primary" id="copyText" type="button">📝 글 복사</button>
+      <a class="btn padlet" href="https://padlet.com/ipad316283/padlet-s0269tb1aamld99iyga5" target="_blank" rel="noopener">📌 패들렛 열기</a>
+      <button class="btn" id="saveImg" type="button">💾 그림 파일로 저장</button>
+      <button class="btn" id="closeModal" type="button" style="margin-left:auto">✏️ 더 고치기</button>
+    </div>
+    <div class="preview">
+      <img id="cardImg" alt="인구 카드 미리보기">
+      <textarea id="outText" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const STORE = 'population-card-v1';
+  const PADLET = 'https://padlet.com/ipad316283/padlet-s0269tb1aamld99iyga5';
+  const AGES = ['100+','95~99','90~94','85~89','80~84','75~79','70~74','65~69','60~64','55~59','50~54','45~49','40~44','35~39','30~34','25~29','20~24','15~19','10~14','5~9','0~4'];
+  const CELLS = 20;          // 한쪽 칸 수
+  const STEP = 0.5;          // 칸 하나 = 0.5%
+  const $ = id => document.getElementById(id);
+
+  const state = {
+    country: '', name: '', set: '', population: '', density: '',
+    young: '', adult: '', old: '', a1: '', a2: '', a3: '',
+    male: Array(AGES.length).fill(0), female: Array(AGES.length).fill(0),
+    flag: ''
+  };
+
+  // ---------- 저장 / 불러오기 ----------
+  let saveTimer;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {}
+    }, 200);
+  }
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (s) Object.assign(state, s);
+    } catch (e) {}
+  }
+
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // ---------- 텍스트 입력 ----------
+  function bindInputs() {
+    document.querySelectorAll('[data-key]').forEach(el => {
+      el.value = state[el.dataset.key] || '';
+      el.addEventListener('input', () => {
+        state[el.dataset.key] = el.value;
+        if (el.id === 'country') $('country2').value = el.value;
+        if (['young','adult','old'].includes(el.id)) updateAgeSum();
+        save();
+      });
+    });
+    $('country2').value = state.country;
+    $('country2').addEventListener('input', e => {
+      state.country = e.target.value; $('country').value = e.target.value; save();
+    });
+    // 인구수: 숫자에 쉼표 자동
+    $('population').addEventListener('input', e => {
+      const digits = e.target.value.replace(/[^0-9]/g, '');
+      e.target.value = digits ? Number(digits).toLocaleString('ko-KR') : '';
+      state.population = e.target.value; save();
+    });
+    document.querySelectorAll('input[name=set]').forEach(r => {
+      r.checked = r.value === state.set;
+      r.addEventListener('change', () => { state.set = r.value; save(); });
+    });
+    document.querySelectorAll('input[name=a2]').forEach(r => {
+      r.checked = r.value === state.a2;
+      r.addEventListener('change', () => { state.a2 = r.value; save(); });
+    });
+  }
+
+  // ---------- 인구 피라미드 ----------
+  const pyr = $('pyr');
+  const fmt = n => (n * STEP).toFixed(1).replace(/\.0$/, '') + '%';
+
+  function buildPyramid() {
+    const cw = 15, sideW = CELLS * cw;
+    let html = `<div class="pyr-head"><div style="width:44px;border-bottom:1px solid #333"></div><div class="m" style="width:${sideW}px">남자</div><div style="width:74px;border-left:1px solid #333;border-right:1px solid #333">연령</div><div class="f" style="width:${sideW}px">여자</div><div style="width:44px;border-bottom:1px solid #333"></div></div>`;
+    AGES.forEach((age, r) => {
+      html += `<div class="pyr-row"><div class="val" id="vm${r}"></div>`;
+      ['male','female'].forEach((side, si) => {
+        if (si === 1) html += `<div class="age">${age}</div>`;
+        html += `<div class="side ${side}">`;
+        for (let c = 1; c <= CELLS; c++) {
+          const cls = c % 10 === 0 ? ' big' : (c % 2 === 0 ? ' major' : '');
+          html += `<div class="cell${cls}" data-side="${side}" data-row="${r}" data-col="${c}"></div>`;
+        }
+        html += `</div>`;
+      });
+      html += `<div class="val" id="vf${r}"></div></div>`;
+    });
+    // 눈금
+    let axisM = '', axisF = '';
+    for (let p = 1; p <= CELLS * STEP; p++) {
+      const off = (p / STEP) * cw;
+      axisM += `<span style="left:${sideW - off}px">${p}%</span>`;
+      axisF += `<span style="left:${off}px">${p}%</span>`;
+    }
+    html += `<div class="pyr-axis"><div style="width:44px"></div><div class="side" style="width:${sideW}px">${axisM}</div><div style="width:74px;text-align:center">0</div><div class="side" style="width:${sideW}px">${axisF}</div><div style="width:44px"></div></div>`;
+    pyr.innerHTML = html;
+  }
+
+  function paintRow(side, r) {
+    const v = state[side][r];
+    pyr.querySelectorAll(`.cell[data-side="${side}"][data-row="${r}"]`).forEach(c => {
+      c.classList.toggle('on', +c.dataset.col <= v);
+    });
+    const lab = $((side === 'male' ? 'vm' : 'vf') + r);
+    lab.textContent = v ? fmt(v) : '';
+    lab.classList.toggle('has', v > 0);
+  }
+  function paintAll() {
+    AGES.forEach((_, r) => { paintRow('male', r); paintRow('female', r); });
+    updateTotals();
+  }
+
+  function sum(arr, from, to) { let s = 0; for (let i = from; i <= to; i++) s += arr[i]; return s; }
+  function ageGroupsFromPyramid() {
+    const all = (i, j) => sum(state.male, i, j) + sum(state.female, i, j);
+    const total = all(0, AGES.length - 1);
+    if (!total) return null;
+    return {
+      total: total * STEP,
+      young: all(18, 20) / total * 100,   // 0~14
+      adult: all(8, 17) / total * 100,    // 15~64
+      old:   all(0, 7)  / total * 100     // 65+
+    };
+  }
+  function updateTotals() {
+    const g = ageGroupsFromPyramid();
+    const el = $('pyrTotal');
+    const t = g ? g.total : 0;
+    el.textContent = `색칠한 칸 합계: ${t.toFixed(1).replace(/\.0$/, '')}%` + (t ? (Math.abs(t - 100) <= 4 ? ' 👍 거의 100%예요!' : ' (모두 더하면 약 100%가 돼야 해요)') : '');
+    el.className = 'pyr-total' + (t ? (Math.abs(t - 100) <= 4 ? ' ok' : ' warn') : '');
+    const f = x => `피라미드로 계산하면 약 ${x.toFixed(1)}%`;
+    $('calcYoung').textContent = g ? f(g.young) : '';
+    $('calcAdult').textContent = g ? f(g.adult) : '';
+    $('calcOld').textContent = g ? f(g.old) : '';
+  }
+  function updateAgeSum() {
+    const n = ['young','adult','old'].map(k => parseFloat(state[k]));
+    if (n.some(isNaN)) { $('ageSum').textContent = '세 비율을 더하면 100%가 되는지 확인해 보세요.'; return; }
+    const s = n.reduce((a, b) => a + b, 0);
+    $('ageSum').textContent = `세 비율의 합: ${+s.toFixed(1)}%` + (Math.abs(s - 100) <= 1 ? ' 👍' : ' — 100%에 가까운지 다시 확인해 보세요.');
+  }
+
+  let drag = null, hoverKey = '';
+  function cellAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    return el && el.classList && el.classList.contains('cell') ? el : null;
+  }
+  function setHover(cell) {
+    pyr.querySelectorAll('.cell.hov').forEach(c => c.classList.remove('hov'));
+    if (!cell) { $('reading').textContent = '칸 위에 마우스를 올려 보세요.'; return; }
+    const { side, row, col } = cell.dataset;
+    pyr.querySelectorAll(`.cell[data-side="${side}"][data-row="${row}"]`).forEach(c => {
+      if (+c.dataset.col <= +col) c.classList.add('hov');
+    });
+    $('reading').textContent = `${side === 'male' ? '남자' : '여자'} ${AGES[row]}세 → ${fmt(+col)}`;
+  }
+  pyr.addEventListener('pointerdown', e => {
+    const cell = cellAt(e.clientX, e.clientY);
+    if (!cell) return;
+    e.preventDefault();
+    const side = cell.dataset.side, r = +cell.dataset.row, c = +cell.dataset.col;
+    state[side][r] = state[side][r] === c ? c - 1 : c;
+    drag = { side, r, last: c };
+    paintRow(side, r); updateTotals(); save();
+  });
+  document.addEventListener('pointermove', e => {
+    const cell = cellAt(e.clientX, e.clientY);
+    const key = cell ? cell.dataset.side + cell.dataset.row + '-' + cell.dataset.col : '';
+    if (key !== hoverKey) { hoverKey = key; setHover(cell); }
+    if (drag && cell && cell.dataset.side === drag.side && +cell.dataset.row === drag.r && +cell.dataset.col !== drag.last) {
+      drag.last = +cell.dataset.col;
+      state[drag.side][drag.r] = drag.last;
+      paintRow(drag.side, drag.r); updateTotals(); save();
+    }
+  });
+  document.addEventListener('pointerup', () => { drag = null; });
+  $('pyrClear').addEventListener('click', () => {
+    if (!confirm('인구 피라미드를 모두 지울까요?')) return;
+    state.male.fill(0); state.female.fill(0); paintAll(); save();
+  });
+
+  // ---------- 국기 그리기 ----------
+  const flag = $('flag'), fctx = flag.getContext('2d', { willReadFrequently: true });
+  const COLORS = ['#e11d2a','#f97316','#facc15','#16a34a','#0ea5e9','#1d4ed8','#1e3a8a','#7c3aed','#7f1d1d','#000000','#6b7280','#ffffff'];
+  let fColor = COLORS[0], fTool = 'fill', fSize = 10, drawing = false, lastPt = null;
+  const undoStack = [];
+
+  function flagClear() { fctx.fillStyle = '#fff'; fctx.fillRect(0, 0, flag.width, flag.height); }
+  function pushUndo() { undoStack.push(fctx.getImageData(0, 0, flag.width, flag.height)); if (undoStack.length > 30) undoStack.shift(); }
+  function saveFlag() { state.flag = flag.toDataURL('image/png'); save(); }
+
+  COLORS.forEach((col, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'swatch' + (i === 0 ? ' sel' : ''); b.style.background = col; b.title = col;
+    b.addEventListener('click', () => {
+      fColor = col;
+      document.querySelectorAll('.swatch').forEach(s => s.classList.remove('sel')); b.classList.add('sel');
+      if (fTool === 'eraser') selectTool('pen');
+    });
+    $('swatches').appendChild(b);
+  });
+  function selectTool(t) {
+    fTool = t;
+    document.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('sel', x.dataset.tool === t));
+  }
+  document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => selectTool(b.dataset.tool)));
+  document.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => {
+    fSize = +b.dataset.size;
+    document.querySelectorAll('[data-size]').forEach(x => x.classList.toggle('sel', x === b));
+  }));
+  $('flagUndo').addEventListener('click', () => { const s = undoStack.pop(); if (s) { fctx.putImageData(s, 0, 0); saveFlag(); } });
+  $('flagClear').addEventListener('click', () => { pushUndo(); flagClear(); saveFlag(); });
+
+  function flagPt(e) {
+    const r = flag.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * flag.width / r.width, y: (e.clientY - r.top) * flag.height / r.height };
+  }
+  function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function floodFill(x0, y0, hex) {
+    x0 = Math.floor(x0); y0 = Math.floor(y0);
+    const w = flag.width, h = flag.height;
+    const img = fctx.getImageData(0, 0, w, h), d = img.data;
+    const [nr, ng, nb] = hexToRgb(hex);
+    const i0 = (y0 * w + x0) * 4;
+    const tr = d[i0], tg = d[i0 + 1], tb = d[i0 + 2];
+    if (Math.abs(tr - nr) + Math.abs(tg - ng) + Math.abs(tb - nb) < 10) return;
+    const TOL = 120;
+    const match = i => Math.abs(d[i] - tr) + Math.abs(d[i + 1] - tg) + Math.abs(d[i + 2] - tb) <= TOL;
+    const seen = new Uint8Array(w * h);
+    const stack = [x0, y0];
+    while (stack.length) {
+      const y = stack.pop(), x = stack.pop();
+      let xl = x;
+      while (xl >= 0 && !seen[y * w + xl] && match((y * w + xl) * 4)) xl--;
+      xl++;
+      let up = false, down = false;
+      for (let xi = xl; xi < w; xi++) {
+        const p = y * w + xi;
+        if (seen[p] || !match(p * 4)) break;
+        seen[p] = 1; d[p * 4] = nr; d[p * 4 + 1] = ng; d[p * 4 + 2] = nb; d[p * 4 + 3] = 255;
+        if (y > 0) { const q = p - w; if (!seen[q] && match(q * 4)) { if (!up) { stack.push(xi, y - 1); up = true; } } else up = false; }
+        if (y < h - 1) { const q = p + w; if (!seen[q] && match(q * 4)) { if (!down) { stack.push(xi, y + 1); down = true; } } else down = false; }
+      }
+    }
+    // 테두리 안티앨리어싱 잔여 픽셀 정리: 칠한 영역에 맞닿은 1픽셀도 채움
+    const grow = new Uint8Array(seen);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = y * w + x; if (seen[p]) continue;
+      if ((x > 0 && seen[p - 1]) || (x < w - 1 && seen[p + 1]) || (y > 0 && seen[p - w]) || (y < h - 1 && seen[p + w])) {
+        const i = p * 4, diff = Math.abs(d[i] - tr) + Math.abs(d[i + 1] - tg) + Math.abs(d[i + 2] - tb);
+        if (diff <= 300) grow[p] = 2;
+      }
+    }
+    for (let p = 0; p < w * h; p++) if (grow[p] === 2) { d[p * 4] = nr; d[p * 4 + 1] = ng; d[p * 4 + 2] = nb; d[p * 4 + 3] = 255; }
+    fctx.putImageData(img, 0, 0);
+  }
+  function strokeTo(p) {
+    fctx.strokeStyle = fTool === 'eraser' ? '#ffffff' : fColor;
+    fctx.lineWidth = fTool === 'eraser' ? fSize * 2 : fSize;
+    fctx.lineCap = 'round'; fctx.lineJoin = 'round';
+    fctx.beginPath(); fctx.moveTo(lastPt.x, lastPt.y); fctx.lineTo(p.x, p.y); fctx.stroke();
+    lastPt = p;
+  }
+  flag.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const p = flagPt(e);
+    pushUndo();
+    if (fTool === 'fill') { floodFill(p.x, p.y, fColor); saveFlag(); return; }
+    drawing = true; lastPt = p; flag.setPointerCapture(e.pointerId);
+    strokeTo({ x: p.x + 0.01, y: p.y });
+  });
+  flag.addEventListener('pointermove', e => { if (drawing) strokeTo(flagPt(e)); });
+  const endStroke = () => { if (drawing) { drawing = false; saveFlag(); } };
+  flag.addEventListener('pointerup', endStroke);
+  flag.addEventListener('pointercancel', endStroke);
+
+  function loadFlag() {
+    flagClear();
+    if (state.flag) { const im = new Image(); im.onload = () => fctx.drawImage(im, 0, 0); im.src = state.flag; }
+  }
+
+  // ---------- 처음부터 ----------
+  $('resetBtn').addEventListener('click', () => {
+    if (!confirm('지금까지 쓴 내용을 모두 지우고 처음부터 할까요?')) return;
+    localStorage.removeItem(STORE); location.reload();
+  });
+
+  // ---------- 결과 만들기 ----------
+  const val = (v, unit = '') => (v && String(v).trim()) ? String(v).trim() + unit : '(빈칸)';
+  function pct(v) { if (!v || !String(v).trim()) return '(빈칸)'; return String(v).trim().replace(/%$/, '') + '%'; }
+
+  function buildText() {
+    const L = [];
+    L.push(`🌏 ${val(state.country)} 인구 카드`);
+    L.push(`이름: ${val(state.name)}  |  나라의 세트: ${state.set || '(빈칸)'}`);
+    L.push('');
+    L.push(`1. 인구수: ${val(state.population, '명')}`);
+    L.push(`2. 인구 밀도: 약 ${val(state.density, '명/㎢')}`);
+    L.push('');
+    L.push('3. 인구 피라미드 (남자 / 여자)');
+    AGES.forEach((a, r) => {
+      const m = state.male[r], f = state.female[r];
+      L.push(`  ${a}세: 남 ${fmt(m)} / 여 ${fmt(f)}`);
+    });
+    L.push('');
+    L.push('4. 연령별 인구 구조');
+    L.push(`  유소년층(0~14세): ${pct(state.young)}`);
+    L.push(`  청장년층(15~64세): ${pct(state.adult)}`);
+    L.push(`  노년층(65세 이상): ${pct(state.old)}`);
+    L.push('');
+    L.push('5. 조사한 내용을 바탕으로 답해 봅시다.');
+    L.push(`  ① 가장 넓게 나타난 연령 구간: ${val(state.a1)}`);
+    L.push(`  ② 유소년층과 노년층 중 비율이 더 높은 쪽: ${val(state.a2)}`);
+    L.push(`  ③ 인구 구조의 특징: ${val(state.a3)}`);
+    return L.join('\n');
+  }
+
+  function missingList() {
+    const m = [];
+    if (!state.name.trim()) m.push('이름');
+    if (!state.country.trim()) m.push('나라 이름');
+    if (!state.set) m.push('나라의 세트');
+    if (!state.population.trim()) m.push('1. 인구수');
+    if (!state.density.trim()) m.push('2. 인구 밀도');
+    const emptyRows = AGES.filter((_, r) => !state.male[r] && !state.female[r]).length;
+    if (emptyRows === AGES.length) m.push('3. 인구 피라미드');
+    if (!state.young.trim() || !state.adult.trim() || !state.old.trim()) m.push('4. 연령별 인구 구조');
+    if (!state.a1.trim()) m.push('5-①');
+    if (!state.a2) m.push('5-②');
+    if (!state.a3.trim()) m.push('5-③');
+    return m;
+  }
+
+  // 카드 그림 (canvas)
+  function wrapText(ctx, text, maxW) {
+    const lines = []; let line = '';
+    for (const ch of String(text)) {
+      if (ch === '\n') { lines.push(line); line = ''; continue; }
+      if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ch; }
+      else line += ch;
+    }
+    lines.push(line); return lines;
+  }
+  function renderCard() {
+    const FONT = getComputedStyle(document.body).fontFamily;
+    const W = 900, S = 2;
+    const cv = document.createElement('canvas');
+    const ctx = cv.getContext('2d');
+    // 높이 계산을 위해 먼저 답 줄 수 측정
+    ctx.font = `15px ${FONT}`;
+    const ansW = W - 80;
+    const a1 = wrapText(ctx, state.a1 || '', ansW), a3 = wrapText(ctx, state.a3 || '', ansW);
+    const rowH = 18, pyrTop = 330, pyrH = 24 + AGES.length * rowH + 20;
+    const ageTop = pyrTop + pyrH + 30;
+    const qTop = ageTop + 110;
+    const H = qTop + 40 + (30 + a1.length * 22 + 14) + 60 + (30 + a3.length * 22 + 14) + 30;
+    cv.width = W * S; cv.height = H * S; ctx.scale(S, S);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = 'middle';
+    const txt = (t, x, y, size = 15, color = '#1f2937', weight = 400, align = 'left') => {
+      ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(t, x, y);
+    };
+    ctx.strokeStyle = '#333'; ctx.lineWidth = 3; ctx.strokeRect(6, 6, W - 12, H - 12);
+    // 머리
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(6, 6, W - 12, 140);
+    ctx.beginPath(); ctx.moveTo(230, 6); ctx.lineTo(230, 146); ctx.moveTo(610, 6); ctx.lineTo(610, 146); ctx.stroke();
+    ctx.drawImage(flag, 28, 22, 180, 120 * 0.95);
+    ctx.lineWidth = 1; ctx.strokeRect(28, 22, 180, 114);
+    txt(`${val(state.country)} 인구 카드`, 420, 62, 30, '#111', 800, 'center');
+    txt('나라의 인구 특징을 조사하라!', 420, 108, 15, '#374151', 400, 'center');
+    txt(`▶ 이름 : ${val(state.name)}`, 625, 42, 16);
+    txt(`▶ 내가 조사한 나라 : ${val(state.country)}`, 625, 76, 16);
+    txt(`▶ 나라의 세트 : ${state.set || '(빈칸)'}`, 625, 110, 16);
+    // 1, 2
+    txt(`1. 인구수 : ${val(state.population, ' 명')}`, 30, 182, 19, '#111', 700);
+    txt(`2. 인구 밀도 : 약 ${val(state.density, ' 명 / ㎢')}`, 30, 222, 19, '#111', 700);
+    txt('3. 인구 피라미드', 30, 268, 19, '#111', 700);
+    // 피라미드
+    const cw = 15, sideW = CELLS * cw, ageW = 74;
+    const x0 = (W - (sideW * 2 + ageW)) / 2, mid0 = x0 + sideW, mid1 = mid0 + ageW;
+    let y = pyrTop - 30;
+    ctx.lineWidth = 1; ctx.strokeStyle = '#333';
+    ctx.strokeRect(x0, y, sideW * 2 + ageW, 24 + AGES.length * rowH);
+    txt('남자', x0 + sideW / 2, y + 12, 14, '#1d4ed8', 700, 'center');
+    txt('연령', mid0 + ageW / 2, y + 12, 14, '#111', 700, 'center');
+    txt('여자', mid1 + sideW / 2, y + 12, 14, '#be185d', 700, 'center');
+    ctx.beginPath(); ctx.moveTo(x0, y + 24); ctx.lineTo(x0 + sideW * 2 + ageW, y + 24); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(mid0, y); ctx.lineTo(mid0, y + 24 + AGES.length * rowH); ctx.moveTo(mid1, y); ctx.lineTo(mid1, y + 24 + AGES.length * rowH); ctx.stroke();
+    y += 24;
+    // 격자
+    for (let c = 1; c <= CELLS; c++) {
+      ctx.strokeStyle = c % 10 === 0 ? '#6b7280' : (c % 2 === 0 ? '#c4c9d1' : '#eceef1');
+      ctx.beginPath();
+      ctx.moveTo(mid0 - c * cw, y); ctx.lineTo(mid0 - c * cw, y + AGES.length * rowH);
+      ctx.moveTo(mid1 + c * cw, y); ctx.lineTo(mid1 + c * cw, y + AGES.length * rowH);
+      ctx.stroke();
+    }
+    AGES.forEach((a, r) => {
+      const ry = y + r * rowH;
+      ctx.strokeStyle = '#eceef1'; ctx.beginPath(); ctx.moveTo(x0, ry + rowH); ctx.lineTo(x0 + sideW * 2 + ageW, ry + rowH); ctx.stroke();
+      const m = state.male[r], f = state.female[r];
+      ctx.fillStyle = '#3b82f6'; ctx.fillRect(mid0 - m * cw, ry + 2, m * cw, rowH - 4);
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(mid1, ry + 2, f * cw, rowH - 4);
+      txt(a, mid0 + ageW / 2, ry + rowH / 2, 12, '#111', 400, 'center');
+      if (m) txt(fmt(m), x0 - 6, ry + rowH / 2, 11, '#374151', 700, 'right');
+      if (f) txt(fmt(f), x0 + sideW * 2 + ageW + 6, ry + rowH / 2, 11, '#374151', 700, 'left');
+    });
+    const ay = y + AGES.length * rowH + 10;
+    for (let p = 2; p <= CELLS * STEP; p += 2) {
+      txt(p + '%', mid0 - (p / STEP) * cw, ay, 10, '#4b5563', 400, 'center');
+      txt(p + '%', mid1 + (p / STEP) * cw, ay, 10, '#4b5563', 400, 'center');
+    }
+    // 4. 연령별 인구 구조
+    txt('4. 연령별 인구 구조', 30, ageTop, 19, '#111', 700);
+    const boxes = [['유소년층 비율', '#4a86c5', state.young], ['청장년층 비율', '#2e8b57', state.adult], ['노년층 비율', '#f07f8f', state.old]];
+    const bw = (W - 80) / 3, by = ageTop + 20;
+    boxes.forEach(([label, color, v], i) => {
+      const bx = 40 + i * bw;
+      ctx.fillStyle = color; ctx.fillRect(bx, by, bw, 30);
+      ctx.strokeStyle = '#333'; ctx.strokeRect(bx, by, bw, 72);
+      txt(label, bx + bw / 2, by + 15, 15, '#fff', 800, 'center');
+      txt(pct(v), bx + bw / 2, by + 52, 20, '#111', 700, 'center');
+    });
+    // 5. 질문
+    let qy = qTop;
+    txt('5. 조사한 내용을 바탕으로 답해 봅시다.', 30, qy, 19, '#111', 700); qy += 34;
+    const ansBox = (title, lines) => {
+      txt(title, 40, qy, 15, '#111', 700); qy += 16;
+      const h = lines.length * 22 + 14;
+      ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5; ctx.strokeRect(40, qy, W - 80, h);
+      lines.forEach((l, i) => txt(l, 52, qy + 18 + i * 22, 15));
+      qy += h + 18;
+    };
+    ansBox('① 가장 넓게 나타난 연령 구간', a1);
+    txt('② 유소년층과 노년층 중 비율이 더 높은 쪽은?', 40, qy, 15, '#111', 700); qy += 16;
+    ctx.strokeRect(40, qy, W - 80, 36);
+    txt(state.a2 || '', 52, qy + 18, 16, '#111', 700); qy += 36 + 18;
+    ansBox('③ 이 나라의 인구 구조에서 발견한 특징을 한 문장으로 써 봅시다.', a3);
+    return cv;
+  }
+
+  let cardCanvas = null;
+  function openModal() {
+    const miss = missingList();
+    $('missing').innerHTML = miss.length
+      ? `<div class="missing">⚠️ 아직 비어 있는 곳이 있어요: <b>${miss.join(', ')}</b><br>그래도 올리려면 아래 순서대로 하고, 고치려면 <b>✏️ 더 고치기</b>를 눌러요.</div>`
+      : '';
+    $('outText').value = buildText();
+    cardCanvas = renderCard();
+    $('cardImg').src = cardCanvas.toDataURL('image/png');
+    $('modal').classList.add('show');
+  }
+  $('doneBtn').addEventListener('click', openModal);
+  $('closeModal').addEventListener('click', () => $('modal').classList.remove('show'));
+  $('modal').addEventListener('click', e => { if (e.target.id === 'modal') $('modal').classList.remove('show'); });
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (e) {
+      const ta = $('outText'); ta.value = text; ta.focus(); ta.select();
+      try { return document.execCommand('copy'); } catch (e2) { return false; }
+    }
+  }
+  $('copyText').addEventListener('click', async () => {
+    const ok = await copyText(buildText());
+    toast(ok ? '📝 글을 복사했어요! 패들렛 게시물 본문에 Ctrl+V 하세요.' : '복사가 안 됐어요. 오른쪽 글을 드래그해서 Ctrl+C 해 주세요.');
+  });
+  function downloadImg() {
+    const a = document.createElement('a');
+    a.download = `${state.country || '나라'}_인구카드_${state.name || ''}.png`;
+    a.href = cardCanvas.toDataURL('image/png'); a.click();
+  }
+  $('copyImg').addEventListener('click', async () => {
+    try {
+      if (!window.ClipboardItem || !navigator.clipboard.write) throw new Error('no clipboard');
+      const blob = await new Promise(res => cardCanvas.toBlob(res, 'image/png'));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      toast('🖼️ 카드 그림을 복사했어요! 패들렛 게시물에서 Ctrl+V 하세요.');
+    } catch (e) {
+      downloadImg();
+      toast('이 브라우저는 그림 복사가 안 돼서 파일로 저장했어요. 패들렛에 파일을 올려 주세요.');
+    }
+  });
+  $('saveImg').addEventListener('click', () => { downloadImg(); toast('💾 그림 파일을 저장했어요.'); });
+
+  // ---------- 시작 ----------
+  load();
+  bindInputs();
+  buildPyramid();
+  paintAll();
+  updateAgeSum();
+  loadFlag();
+})();
+</script>
+</body>
+</html>
