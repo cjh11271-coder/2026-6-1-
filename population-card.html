@@ -171,6 +171,13 @@
   .preview { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .preview textarea { width: 100%; height: 340px; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; background: #f9fafb; }
   .preview img { width: 100%; border: 1px solid var(--line); border-radius: 8px; }
+  .need { outline: 3px solid #ef4444 !important; outline-offset: 3px; border-radius: 6px; animation: shake .35s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+  .warn-box { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: none; z-index: 55; align-items: center; justify-content: center; padding: 12px; }
+  .warn-box.show { display: flex; }
+  .warn-box .inner { background: #fff; border-radius: 18px; max-width: 460px; width: 100%; padding: 24px; text-align: center; }
+  .warn-box h2 { margin: 0 0 10px; color: #b91c1c; }
+  .warn-box ul { text-align: left; background: #fef2f2; border-radius: 10px; padding: 10px 14px 10px 32px; line-height: 1.8; color: #7f1d1d; font-weight: 700; }
   .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 15px; z-index: 60; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.show { opacity: 1; }
 
@@ -218,7 +225,7 @@
       <label>▶ 이름 : <input type="text" id="name" data-key="name" placeholder="번호와 이름"></label>
       <label>▶ 내가 조사한 나라 : <input type="text" id="country2" placeholder="나라 이름"></label>
       <label>▶ 나라의 세트 :
-        <span class="sets">
+        <span class="sets" id="setBox">
           <label><input type="radio" name="set" value="A"><span>A</span></label>
           <label><input type="radio" name="set" value="B"><span>B</span></label>
           <label><input type="radio" name="set" value="C"><span>C</span></label>
@@ -277,7 +284,7 @@
       <div class="sub-q">① 가장 넓게 나타난 연령 구간</div>
       <textarea class="ans" id="a1" data-key="a1" placeholder="예) 남자, 여자 모두 40~44세 구간이 가장 넓어요."></textarea>
       <div class="sub-q">② 유소년층과 노년층 중 비율이 더 높은 쪽은?</div>
-      <div class="choice">
+      <div class="choice" id="a2Box">
         <label><input type="radio" name="a2" value="유소년층"><span>유소년층</span></label>
         <label><input type="radio" name="a2" value="노년층"><span>노년층</span></label>
       </div>
@@ -295,7 +302,6 @@
 <div class="modal-bg" id="modal">
   <div class="modal">
     <h2>🎉 다 썼어요! 패들렛에 올려 볼까요?</h2>
-    <div id="missing"></div>
     <ol class="steps">
       <li><b>🖼️ 카드 그림 복사</b>를 누르고, <b>📌 패들렛 열기</b>를 눌러요.</li>
       <li>패들렛에서 <b>＋</b> 버튼을 눌러 새 게시물을 만들고, 게시물 안에서 <b>Ctrl + V</b> 로 붙여넣어요.</li>
@@ -312,6 +318,15 @@
       <img id="cardImg" alt="인구 카드 미리보기">
       <textarea id="outText" readonly></textarea>
     </div>
+  </div>
+</div>
+
+<div class="warn-box" id="warnBox">
+  <div class="inner">
+    <h2>✋ 아직 다 쓰지 않았어요!</h2>
+    <p>아래 빈칸을 모두 채워야 완료할 수 있어요.<br>빨간 테두리가 있는 곳을 채워 주세요.</p>
+    <ul id="warnList"></ul>
+    <button class="btn primary" id="warnOk" type="button">채우러 가기</button>
   </div>
 </div>
 
@@ -634,19 +649,33 @@
     return L.join('\n');
   }
 
+  function flagIsBlank() {
+    const d = fctx.getImageData(0, 0, flag.width, flag.height).data;
+    for (let i = 0; i < d.length; i += 16) if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245) return false;
+    return true;
+  }
   function missingList() {
     const m = [];
-    if (!state.name.trim()) m.push('이름');
-    if (!state.country.trim()) m.push('나라 이름');
-    if (!state.set) m.push('나라의 세트');
-    if (!state.population.trim()) m.push('1. 인구수');
-    if (!state.density.trim()) m.push('2. 인구 밀도');
-    const emptyRows = AGES.filter((_, r) => !state.male[r] && !state.female[r]).length;
-    if (emptyRows === AGES.length) m.push('3. 인구 피라미드');
-    if (!state.young.trim() || !state.adult.trim() || !state.old.trim()) m.push('4. 연령별 인구 구조');
-    if (!state.a1.trim()) m.push('5-①');
-    if (!state.a2) m.push('5-②');
-    if (!state.a3.trim()) m.push('5-③');
+    const add = (label, el) => m.push({ label, el });
+    if (flagIsBlank()) add('국기 그리기', flag);
+    if (!state.country.trim()) add('나라 이름', $('country'));
+    if (!state.name.trim()) add('이름', $('name'));
+    if (!state.set) add('나라의 세트 (A/B/C)', $('setBox'));
+    if (!state.population.trim()) add('1. 인구수', $('population'));
+    if (!state.density.trim()) add('2. 인구 밀도', $('density'));
+    if (AGES.every((_, r) => !state.male[r] && !state.female[r])) add('3. 인구 피라미드', pyr);
+    else {
+      // 0~4세부터 60~64세까지는 비율이 0%일 수 없으니 칠했는지 확인
+      const emptyRows = [];
+      for (let r = 8; r < AGES.length; r++) if (!state.male[r] || !state.female[r]) emptyRows.push(AGES[r]);
+      if (emptyRows.length) add(`3. 인구 피라미드 (${emptyRows.slice(0, 4).join(', ')}${emptyRows.length > 4 ? ' 등' : ''}세 칸)`, pyr);
+    }
+    if (!state.young.trim()) add('4. 유소년층 비율', $('young'));
+    if (!state.adult.trim()) add('4. 청장년층 비율', $('adult'));
+    if (!state.old.trim()) add('4. 노년층 비율', $('old'));
+    if (!state.a1.trim()) add('5-① 가장 넓게 나타난 연령 구간', $('a1'));
+    if (!state.a2) add('5-② 유소년층과 노년층 중 더 높은 쪽', $('a2Box'));
+    if (!state.a3.trim()) add('5-③ 인구 구조의 특징', $('a3'));
     return m;
   }
 
@@ -759,12 +788,29 @@
     return cv;
   }
 
-  let cardCanvas = null;
+  let cardCanvas = null, missFirst = null;
+  $('warnOk').addEventListener('click', () => {
+    $('warnBox').classList.remove('show');
+    if (missFirst) {
+      missFirst.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (missFirst.focus && /INPUT|TEXTAREA/.test(missFirst.tagName)) setTimeout(() => missFirst.focus({ preventScroll: true }), 400);
+    }
+  });
+  // 채우면 빨간 테두리 없애기
+  document.addEventListener('input', e => { const t = e.target.closest('.need'); if (t) t.classList.remove('need'); });
+  document.addEventListener('change', e => { const t = e.target.closest('.need'); if (t) t.classList.remove('need'); });
+  pyr.addEventListener('pointerup', () => pyr.classList.remove('need'));
+  flag.addEventListener('pointerup', () => flag.classList.remove('need'));
   function openModal() {
+    document.querySelectorAll('.need').forEach(el => el.classList.remove('need'));
     const miss = missingList();
-    $('missing').innerHTML = miss.length
-      ? `<div class="missing">⚠️ 아직 비어 있는 곳이 있어요: <b>${miss.join(', ')}</b><br>그래도 올리려면 아래 순서대로 하고, 고치려면 <b>✏️ 더 고치기</b>를 눌러요.</div>`
-      : '';
+    if (miss.length) {
+      $('warnList').innerHTML = miss.map(x => `<li>${x.label}</li>`).join('');
+      miss.forEach(x => x.el.classList.add('need'));
+      $('warnBox').classList.add('show');
+      missFirst = miss[0].el;
+      return;
+    }
     $('outText').value = buildText();
     cardCanvas = renderCard();
     $('cardImg').src = cardCanvas.toDataURL('image/png');
