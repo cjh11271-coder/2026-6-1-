@@ -4,375 +4,515 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>나라의 인구 카드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root {
-    --font: 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
-    --ink: #1f2937;
-    --muted: #6b7280;
-    --line: #d1d5db;
-    --male: #3b82f6;
-    --female: #f472b6;
-    --young: #4a86c5;
-    --adult: #2e8b57;
-    --old: #f07f8f;
-    --accent: #4f46e5;
+    /* 색: 인디고 1색 + 남자(하늘색) + 여자(코랄), 나머지는 무채색 */
+    --primary: #4F46E5;
+    --primary-hover: #4338CA;
+    --primary-50: rgba(79, 70, 229, .06);
+    --primary-100: rgba(79, 70, 229, .12);
+    --primary-200: rgba(79, 70, 229, .24);
+    --primary-400: rgba(79, 70, 229, .55);
+    --male: #4FB3F6;
+    --male-soft: rgba(79, 179, 246, .28);
+    --female: #FF7A6B;
+    --female-soft: rgba(255, 122, 107, .28);
+
+    --bg: #F4F5F8;
+    --surface: #FFFFFF;
+    --text: #1C1D26;
+    --text-2: #6B6E7B;
+    --text-3: #A0A3AE;
+    --border: #E6E7EC;
+    --grid: #F0F1F4;
+    --grid-strong: #C4C7D0;
+
+    --radius: 16px;
+    --radius-sm: 12px;
+    --shadow: 0 1px 2px rgba(20, 20, 40, .04), 0 8px 24px rgba(20, 20, 40, .06);
+    --font: 'Pretendard Variable', Pretendard, -apple-system, 'Malgun Gothic', '맑은 고딕', sans-serif;
   }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; font-family: var(--font); color: var(--ink);
-    background: #eef2f7;
+    margin: 0; font-family: var(--font); font-size: 15px; line-height: 1.6;
+    color: var(--text); background: var(--bg); letter-spacing: -0.01em;
   }
-  .topbar {
-    position: sticky; top: 0; z-index: 20;
-    background: #fff; border-bottom: 1px solid var(--line);
-    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-    padding: 10px 16px;
-  }
-  .topbar .brand { font-weight: 800; margin-right: auto; font-size: 17px; }
+  button, input, textarea { font-family: inherit; font-size: inherit; letter-spacing: inherit; }
+
+  .i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+  .i.sm { width: 16px; height: 16px; }
+  .i.lg { width: 24px; height: 24px; }
+
+  /* ---------- 버튼: primary / secondary 두 가지 ---------- */
   .btn {
-    font-family: inherit; font-size: 14px; font-weight: 700;
-    border: 1px solid var(--line); background: #fff; color: var(--ink);
-    padding: 8px 12px; border-radius: 10px; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 42px; padding: 0 16px; border-radius: var(--radius-sm);
+    font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer;
+    border: 1px solid transparent; white-space: nowrap; transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
   }
-  .btn:hover { background: #f3f4f6; }
-  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .btn.primary:hover { background: #4338ca; }
-  .btn.site { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
-  .btn.site:hover { background: #d1fae5; }
-  .btn.padlet { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
-  .btn.small { padding: 5px 9px; font-size: 13px; }
+  .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-200); }
+  .btn.primary { background: var(--primary); color: #fff; }
+  .btn.primary:hover { background: var(--primary-hover); }
+  .btn.secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+  .btn.secondary:hover { border-color: var(--primary-200); background: var(--primary-50); color: var(--primary); }
+  .btn.sm { height: 36px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
+  .btn.icon { width: 42px; padding: 0; }
+  .btn.lg { height: 56px; padding: 0 28px; font-size: 17px; border-radius: 14px; }
+  .btn:disabled { opacity: .6; cursor: default; }
 
-  .sheet {
-    max-width: 920px; margin: 20px auto 60px; background: #fff;
-    border: 3px double #333; padding: 0;
-    box-shadow: 0 10px 30px rgba(0,0,0,.08);
+  /* ---------- 상단 바 ---------- */
+  .appbar {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(244, 245, 248, .85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   }
-  .head {
-    display: grid; grid-template-columns: 220px 1fr 280px;
-    border-bottom: 2px solid #333;
-  }
-  .head > div { padding: 12px; }
-  .head .flagbox { border-right: 1px solid #333; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .head .titlebox { border-right: 1px solid #333; text-align: center; display: flex; flex-direction: column; justify-content: center; }
-  .titlebox .title { font-size: 30px; font-weight: 800; display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
-  .titlebox .title input { width: 170px; font-size: 24px; text-align: center; font-weight: 700; }
-  .titlebox .sub { margin-top: 8px; color: #374151; }
-  .infobox { display: flex; flex-direction: column; gap: 8px; justify-content: center; font-size: 15px; }
-  .infobox label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .infobox input[type=text] { flex: 1; min-width: 0; }
-  .sets { display: inline-flex; gap: 4px; }
-  .sets label { cursor: pointer; }
-  .sets input { display: none; }
-  .sets span {
-    display: inline-block; width: 30px; text-align: center; padding: 3px 0;
-    border: 1px solid var(--line); border-radius: 8px; font-weight: 800;
-  }
-  .sets input:checked + span { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .appbar-inner { max-width: 1000px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; margin-right: auto; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--primary); color: #fff; display: grid; place-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 600; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+  .chip.accent { background: var(--primary-100); border-color: transparent; color: var(--primary); }
+  .save-status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+  .save-status.dirty { color: var(--primary); }
 
-  input[type=text], textarea {
-    font-family: inherit; font-size: 16px; color: var(--ink);
-    border: none; border-bottom: 2px solid #9ca3af; background: #f9fafb;
-    padding: 4px 6px; outline: none; border-radius: 4px 4px 0 0;
-  }
-  input[type=text]:focus, textarea:focus { border-bottom-color: var(--accent); background: #eef2ff; }
+  /* ---------- 레이아웃 ---------- */
+  main { max-width: 1000px; margin: 0 auto; padding: 8px 20px 80px; display: grid; gap: 24px; }
+  main > *, .grid-2 > *, .hero > * { min-width: 0; }
+  .flag-panel { max-width: 252px; }
+  .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px; }
+  .sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .sec-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .sec-head .spacer { flex: 1; }
+  .num { width: 30px; height: 30px; border-radius: 9px; background: var(--primary-100); color: var(--primary); font-weight: 800; font-size: 15px; display: grid; place-items: center; flex: none; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 
-  .body { padding: 16px 22px 26px; }
-  .q { margin: 14px 0; }
-  .q h3 { margin: 0 0 8px; font-size: 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .inline-field { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; flex-wrap: wrap; }
-  .inline-field input { width: 230px; font-size: 18px; text-align: right; }
-  .inline-field input.short { width: 130px; }
-  .hint { font-size: 13px; color: var(--muted); font-weight: 400; }
-  .reading { font-size: 13px; color: var(--accent); font-weight: 700; }
+  /* ⓘ 툴팁 */
+  .tip { width: 28px; height: 28px; border-radius: 50%; border: none; background: transparent; color: var(--text-3); cursor: help; display: inline-grid; place-items: center; padding: 0; }
+  .tip:hover, .tip:focus-visible { color: var(--primary); background: var(--primary-50); outline: none; }
+  #tipLayer { position: fixed; z-index: 90; max-width: 300px; background: var(--text); color: #fff; font-size: 13px; line-height: 1.55; padding: 10px 12px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); pointer-events: none; opacity: 0; transform: translateY(-4px); transition: opacity .12s, transform .12s; }
+  #tipLayer.show { opacity: 1; transform: none; }
+
+  /* ---------- 입력 ---------- */
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .input {
+    width: 100%; height: 48px; padding: 0 14px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 15px; outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-100); }
+  .input::placeholder { color: var(--text-3); }
+  .input[readonly] { background: var(--bg); color: var(--text-2); border-color: transparent; }
+  .input-group { position: relative; display: flex; align-items: center; }
+  .input-group .input { font-size: 22px; font-weight: 700; height: 60px; padding-right: 76px; text-align: right; }
+  .input-group .prefix { position: absolute; left: 16px; color: var(--text-2); font-size: 15px; font-weight: 600; pointer-events: none; }
+  .input-group .unit { position: absolute; right: 16px; color: var(--text-2); font-size: 15px; font-weight: 600; pointer-events: none; }
+  textarea.input { height: auto; min-height: 88px; padding: 12px 14px; resize: vertical; line-height: 1.6; }
+
+  /* 토글(세트, 선택형 답) */
+  .seg { display: inline-flex; gap: 6px; padding: 4px; background: var(--bg); border-radius: 12px; }
+  .seg label { cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 36px; padding: 0 14px; border-radius: 9px; font-weight: 700; color: var(--text-2); transition: background .15s, color .15s; }
+  .seg label:hover span { color: var(--text); }
+  .seg input:checked + span { background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgba(20,20,40,.1); }
+  .seg input:focus-visible + span { box-shadow: 0 0 0 3px var(--primary-200); }
+  .seg.big span { height: 46px; min-width: 120px; font-size: 15px; }
+
+  /* ---------- 헤더 카드 ---------- */
+  .hero { display: grid; grid-template-columns: 252px 1fr; gap: 32px; align-items: start; }
+  .flag-panel { display: flex; flex-direction: column; gap: 12px; }
+  #flag { width: 252px; height: 168px; border-radius: var(--radius-sm); background: #fff; border: 1px solid var(--border); cursor: crosshair; touch-action: none; display: block; }
+  .flag-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .swatches { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+  .swatch { aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); cursor: pointer; padding: 0; }
+  .swatch.sel { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary); }
+  .tool { height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
+  .tool:hover { color: var(--text); }
+  .tool.sel { background: var(--primary-100); border-color: transparent; color: var(--primary); }
+  .tool .dot { border-radius: 50%; background: currentColor; display: inline-block; }
+  .flag-tools .divider { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+
+  .hero-info { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--primary); }
+  .title-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+  .title-input {
+    font-size: 32px; font-weight: 800; letter-spacing: -0.03em; color: var(--text);
+    border: none; border-bottom: 2px solid var(--border); background: transparent; outline: none;
+    field-sizing: content; min-width: 3em; width: 260px; max-width: 100%; padding: 2px 0; transition: border-color .15s;
+  }
+  @supports (field-sizing: content) { .title-input { width: auto; } }
+  .title-input:focus { border-bottom-color: var(--primary); }
+  .title-input::placeholder { color: var(--text-3); }
+  .title-suffix { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; }
+  .meta-row { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: end; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 18px; border-top: 1px solid var(--border); }
 
   /* ---------- 인구 피라미드 ---------- */
-  .pyr-wrap { overflow-x: auto; padding-bottom: 4px; }
-  .pyr { display: inline-block; border: 1px solid #333; user-select: none; -webkit-user-select: none; touch-action: none; }
-  .pyr-head, .pyr-row { display: flex; }
-  .pyr-head div { text-align: center; font-size: 13px; font-weight: 700; padding: 3px 0; border-bottom: 1px solid #333; }
-  .pyr-head .m { color: #1d4ed8; }
-  .pyr-head .f { color: #be185d; }
+  .pyr-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .status-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--bg); color: var(--text-2); }
+  .status-chip.ok { background: var(--primary-100); color: var(--primary); }
+  .reading { font-variant-numeric: tabular-nums; }
+  .pyr-wrap { overflow-x: auto; padding: 4px 0; text-align: center; }
+  .pyr { display: inline-block; text-align: left; user-select: none; -webkit-user-select: none; touch-action: none; border-radius: var(--radius-sm); padding: 4px; }
+  .pyr-head, .pyr-row { display: flex; align-items: center; }
+  .pyr-head { height: 36px; font-size: 14px; font-weight: 700; }
+  .pyr-head .lab { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .pyr-head .lab i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
   .side { display: flex; }
   .side.male { flex-direction: row-reverse; }
-  .cell {
-    width: 15px; height: 21px; border-right: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb;
-    cursor: pointer; background: #fff;
-  }
-  .pyr-row:nth-child(even) .cell { background: #f7f7f7; }
-  .side.male .cell { border-right: none; border-left: 1px solid #e5e7eb; }
-  .side.male .cell.major { border-left: 1px solid #b6bcc6; }
-  .side.female .cell.major { border-right: 1px solid #b6bcc6; }
-  .side.male .cell.big { border-left: 1.5px solid #6b7280; }
-  .side.female .cell.big { border-right: 1.5px solid #6b7280; }
-  .side.male .cell.on { background: var(--male) !important; }
-  .side.female .cell.on { background: var(--female) !important; }
-  .side.male .cell.hov { background: #bfdbfe !important; }
-  .side.female .cell.hov { background: #fbcfe8 !important; }
-  .side.male .cell.on.hov { background: #2563eb !important; }
-  .side.female .cell.on.hov { background: #ec4899 !important; }
-  .age {
-    width: 74px; text-align: center; font-size: 13px; line-height: 21px; height: 21px;
-    border-left: 1px solid #333; border-right: 1px solid #333; border-bottom: 1px solid #e5e7eb;
-    font-style: italic; background: #fff;
-  }
-  .val { width: 44px; font-size: 12px; line-height: 21px; color: var(--muted); text-align: center; height: 21px; border-bottom: 1px solid #f1f1f1; }
-  .val.has { color: var(--ink); font-weight: 700; }
-  .pyr-axis { display: flex; font-size: 11px; color: #4b5563; height: 18px; }
-  .pyr-axis .side { position: relative; height: 18px; }
-  .pyr-axis span { position: absolute; transform: translateX(-50%); top: 2px; }
-  .pyr-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 8px; }
-  .pyr-total { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #f3f4f6; }
-  .pyr-total.ok { background: #dcfce7; color: #166534; }
-  .pyr-total.warn { background: #fef3c7; color: #92400e; }
+  .cell { width: 15px; height: 22px; cursor: pointer; background: var(--surface); border-bottom: 1px solid var(--grid); }
+  .side.female .cell { border-right: 1px solid var(--grid); }
+  .side.male .cell { border-left: 1px solid var(--grid); }
+  .side.female .cell.big { border-right-color: var(--grid-strong); }
+  .side.male .cell.big { border-left-color: var(--grid-strong); }
+  .side.male .cell.on { background: var(--male); }
+  .side.female .cell.on { background: var(--female); }
+  .side.male .cell.hov { background: var(--male-soft); }
+  .side.female .cell.hov { background: var(--female-soft); }
+  .side.male .cell.on.hov, .side.female .cell.on.hov { filter: brightness(.92); }
+  .pyr-row:first-of-type .cell { border-top: 1px solid var(--grid); }
+  .age { width: 72px; height: 22px; line-height: 22px; text-align: center; font-size: 12px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .val { width: 46px; height: 22px; line-height: 22px; font-size: 12px; color: var(--text-3); text-align: center; font-variant-numeric: tabular-nums; }
+  .val.has { color: var(--text); font-weight: 700; }
+  .pyr-axis { display: flex; height: 22px; font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .pyr-axis .side { position: relative; }
+  .pyr-axis span { position: absolute; transform: translateX(-50%); top: 4px; }
+  .pyr-axis span.strong { color: var(--text-2); font-weight: 700; }
 
   /* ---------- 연령별 인구 구조 ---------- */
-  .ages { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #333; }
-  .ages > div { border-right: 1px solid #333; }
-  .ages > div:last-child { border-right: none; }
-  .ages .h { color: #fff; text-align: center; font-weight: 800; padding: 6px; font-size: 15px; }
-  .ages .h small { display: block; font-weight: 400; font-size: 12px; opacity: .9; }
-  .ages .b { padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 18px; font-weight: 700; }
-  .ages .b input { width: 90px; text-align: right; font-size: 18px; }
-  .ages .calc { text-align: center; font-size: 12px; color: var(--muted); padding: 0 6px 8px; min-height: 22px; }
+  .ages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .age-tile { border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .age-tile.t1 { background: var(--primary-50); }
+  .age-tile.t2 { background: var(--primary-100); }
+  .age-tile.t3 { background: var(--primary-200); }
+  .age-tile .top { display: flex; align-items: center; justify-content: space-between; }
+  .age-tile .name { font-weight: 700; font-size: 16px; }
+  .age-tile .range { font-size: 13px; color: var(--text-2); }
+  .age-tile .input-group .input { background: var(--surface); border-color: transparent; height: 56px; }
+  .sum-row { margin-top: 16px; }
 
   /* ---------- 질문 ---------- */
-  .ans { width: 100%; min-height: 64px; border: 2px solid #333; border-bottom-width: 3px; border-right-width: 3px; border-radius: 4px; resize: vertical; padding: 8px 10px; }
-  .ans:focus { border-color: var(--accent); }
-  .sub-q { margin: 12px 0 4px 8px; font-weight: 700; font-size: 15px; }
-  .choice { display: flex; gap: 10px; margin: 4px 0 0 8px; }
-  .choice label { cursor: pointer; }
-  .choice input { display: none; }
-  .choice span { display: inline-block; padding: 10px 22px; border: 2px solid #333; border-radius: 10px; font-weight: 700; }
-  .choice input:checked + span { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .choice label:nth-child(1) input:checked + span { background: var(--young); border-color: var(--young); }
-  .choice label:nth-child(2) input:checked + span { background: var(--old); border-color: var(--old); }
+  .qs { display: grid; gap: 22px; }
+  .q-label { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; margin-bottom: 10px; }
+  .q-no { width: 22px; height: 22px; border-radius: 50%; background: var(--primary-100); color: var(--primary); font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; flex: none; }
 
-  /* ---------- 국기 그리기 ---------- */
-  #flag { width: 192px; height: 128px; border: 1px solid #333; background: #fff; cursor: crosshair; touch-action: none; }
-  .flag-tools { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; max-width: 196px; }
-  .swatch { width: 20px; height: 20px; border-radius: 50%; border: 1px solid #9ca3af; cursor: pointer; padding: 0; }
-  .swatch.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
-  .tool { font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-family: inherit; }
-  .tool.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .flag-label { font-size: 13px; color: var(--muted); }
+  .finish { display: flex; justify-content: center; padding-top: 8px; }
 
-  .finish { text-align: center; margin-top: 26px; }
-  .finish .btn { font-size: 18px; padding: 14px 30px; }
+  /* 빈칸 표시 */
+  .need { box-shadow: 0 0 0 2px var(--primary), 0 0 0 6px var(--primary-100) !important; border-radius: var(--radius-sm); animation: shake .35s; }
+  .title-input.need { border-radius: 6px; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
 
   /* ---------- 모달 ---------- */
-  .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: none; z-index: 50; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 30px 12px; }
-  .modal-bg.show { display: flex; }
-  .modal { background: #fff; border-radius: 18px; max-width: 760px; width: 100%; padding: 22px; }
-  .modal h2 { margin: 0 0 6px; }
-  .steps { background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 10px 30px; font-size: 14px; line-height: 1.8; }
-  .missing { background: #fef3c7; color: #92400e; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin: 10px 0; }
-  .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-  .preview { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .preview textarea { width: 100%; height: 340px; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; background: #f9fafb; }
-  .preview img { width: 100%; border: 1px solid var(--line); border-radius: 8px; }
-  .need { outline: 3px solid #ef4444 !important; outline-offset: 3px; border-radius: 6px; animation: shake .35s; }
-  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
-  .warn-box { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: none; z-index: 55; align-items: center; justify-content: center; padding: 12px; }
-  .warn-box.show { display: flex; }
-  .warn-box .inner { background: #fff; border-radius: 18px; max-width: 460px; width: 100%; padding: 24px; text-align: center; }
-  .warn-box h2 { margin: 0 0 10px; color: #b91c1c; }
-  .warn-box ul { text-align: left; background: #fef2f2; border-radius: 10px; padding: 10px 14px 10px 32px; line-height: 1.8; color: #7f1d1d; font-weight: 700; }
-  .login-bg { position: fixed; inset: 0; z-index: 70; background: linear-gradient(135deg,#4f46e5,#0ea5e9); display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .login-bg.hide { display: none; }
-  .login { background: #fff; border-radius: 22px; padding: 30px 28px; width: 100%; max-width: 400px; box-shadow: 0 20px 50px rgba(0,0,0,.25); text-align: center; }
-  .login h1 { margin: 0 0 4px; font-size: 26px; }
-  .login p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
-  .login label { display: block; text-align: left; font-weight: 700; font-size: 14px; margin: 12px 0 6px; }
-  .login input { width: 100%; font-size: 20px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; font-family: inherit; outline: none; background: #f9fafb; }
-  .login input:focus { border-color: var(--accent); background: #fff; }
-  .login .btn { width: 100%; justify-content: center; margin-top: 20px; font-size: 18px; padding: 12px; }
-  .login .err { color: #b91c1c; font-size: 14px; min-height: 20px; margin-top: 10px; }
-  .who { font-weight: 800; background: #eef2ff; color: #3730a3; padding: 6px 10px; border-radius: 10px; font-size: 14px; }
-  .save-status { font-size: 13px; color: var(--muted); }
-  .save-status.dirty { color: #b45309; }
-  .save-status.ok { color: #15803d; }
-  .btn.save { background: #16a34a; border-color: #16a34a; color: #fff; }
-  .btn.save:hover { background: #15803d; }
-  input[readonly] { color: #374151; background: #f3f4f6 !important; border-bottom-color: #d1d5db !important; }
-  .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 15px; z-index: 60; opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .toast.show { opacity: 1; }
+  .overlay { position: fixed; inset: 0; background: rgba(20, 20, 35, .45); display: none; z-index: 50; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 40px 16px; }
+  .overlay.show { display: flex; }
+  .dialog { background: var(--surface); border-radius: 20px; width: 100%; max-width: 820px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,.2); }
+  .dialog.narrow { max-width: 440px; margin-top: 8vh; text-align: center; }
+  .dialog h2 { margin: 0 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  .dialog .desc { margin: 0 0 20px; color: var(--text-2); }
+  .icon-badge { width: 56px; height: 56px; border-radius: 16px; background: var(--primary-100); color: var(--primary); display: grid; place-items: center; margin: 0 auto 16px; }
+  .miss-list { list-style: none; margin: 0 0 22px; padding: 12px; background: var(--bg); border-radius: var(--radius-sm); text-align: left; display: grid; gap: 2px; max-height: 40vh; overflow-y: auto; }
+  .miss-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-weight: 600; }
+  .miss-list li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); flex: none; }
+  .steps { display: grid; gap: 10px; margin: 0 0 20px; padding: 0; list-style: none; }
+  .steps li { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .steps .n { width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; font-size: 14px; display: grid; place-items: center; flex: none; }
+  .steps .t { flex: 1; min-width: 0; }
+  .steps .t small { display: block; color: var(--text-2); font-size: 13px; }
+  .kbd { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); font-size: 12px; font-weight: 700; }
+  .preview { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .preview img { width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--border); display: block; }
+  .preview textarea { width: 100%; height: 100%; min-height: 320px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg); padding: 12px; font-size: 13px; line-height: 1.6; resize: none; color: var(--text); }
+  .dialog-foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; flex-wrap: wrap; }
 
-  @media (max-width: 760px) {
-    .head { grid-template-columns: 1fr; }
-    .head > div { border-right: none !important; border-bottom: 1px solid #333; }
-    .preview { grid-template-columns: 1fr; }
+  /* ---------- 시작 화면 ---------- */
+  .login-bg { position: fixed; inset: 0; z-index: 70; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px; overflow: hidden; }
+  .login-bg.hide { display: none; }
+  .blob { position: absolute; border-radius: 50%; pointer-events: none; }
+  .login { position: relative; background: var(--surface); border-radius: 24px; padding: 36px 32px 28px; width: 100%; max-width: 400px; box-shadow: var(--shadow); }
+  .login h1 { margin: 0 0 6px; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; text-align: center; }
+  .login .desc { margin: 0 0 26px; color: var(--text-2); text-align: center; }
+  .login .field + .field { margin-top: 14px; }
+  .login .btn { width: 100%; margin-top: 24px; }
+  .login .err { color: var(--primary); font-size: 14px; font-weight: 600; min-height: 22px; margin-top: 12px; text-align: center; }
+
+  .toast { position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 8px); display: flex; align-items: center; gap: 8px; background: var(--text); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 600; z-index: 95; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; max-width: calc(100% - 32px); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 820px) {
+    .hero { grid-template-columns: 1fr; }
+    .grid-2, .ages, .preview { grid-template-columns: 1fr; }
+    .meta-row { grid-template-columns: 1fr; }
+    .card { padding: 22px; }
   }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<!-- Lucide icons (ISC License) https://lucide.dev -->
+<symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/> <path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="i-brush-cleaning" viewBox="0 0 24 24"><path d="m16 22-1-4"/> <path d="M19 14a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v1a1 1 0 0 0 1 1"/> <path d="M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z"/> <path d="m8 22 1-4"/></symbol>
+<symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/> <path d="M18 17V9"/> <path d="M13 17V5"/> <path d="M8 17v-3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-circle-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/> <line x1="12" x2="12" y1="8" y2="12"/> <line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+<symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/> <path d="m16 9-5.5 5.5L8 12"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/> <path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/> <path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-eraser" viewBox="0 0 24 24"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/> <path d="m5.082 11.09 8.828 8.828"/></symbol>
+<symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6"/> <path d="M10 14 21 3"/> <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/> <path d="M14 2v5a1 1 0 0 0 1 1h5"/> <path d="M10 9H8"/> <path d="M16 13H8"/> <path d="M16 17H8"/></symbol>
+<symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/> <path d="M2 12h20"/></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/> <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/> <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/> <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/> <circle cx="9" cy="9" r="2"/> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/> <path d="M12 16v-4"/> <path d="M12 8h.01"/></symbol>
+<symbol id="i-loader-circle" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/> <path d="M21 12H9"/> <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+<symbol id="i-mouse-pointer-click" viewBox="0 0 24 24"><path d="M14 4.1 12 6"/> <path d="m5.1 8-2.9-.8"/> <path d="m6 12-1.9 2"/> <path d="M7.2 2.2 8 5.1"/> <path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/></symbol>
+<symbol id="i-paint-bucket" viewBox="0 0 24 24"><path d="M11 7 6 2"/> <path d="M18.992 12H2.041"/> <path d="M21.145 18.38A3.34 3.34 0 0 1 20 16.5a3.3 3.3 0 0 1-1.145 1.88c-.575.46-.855 1.02-.855 1.595A2 2 0 0 0 20 22a2 2 0 0 0 2-2.025c0-.58-.285-1.13-.855-1.595"/> <path d="m8.5 4.5 2.148-2.148a1.205 1.205 0 0 1 1.704 0l7.296 7.296a1.205 1.205 0 0 1 0 1.704l-7.592 7.592a3.615 3.615 0 0 1-5.112 0l-3.888-3.888a3.615 3.615 0 0 1 0-5.112L5.67 7.33"/></symbol>
+<symbol id="i-pen-line" viewBox="0 0 24 24"><path d="M13 21h8"/> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/> <path d="m15 5 4 4"/></symbol>
+<symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/> <path d="M3 3v5h5"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/> <path d="M7 3v4a1 1 0 0 0 1 1h7"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/> <circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-sigma" viewBox="0 0 24 24"><path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/></symbol>
+<symbol id="i-sticky-note" viewBox="0 0 24 24"><path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/> <path d="M15 3v5a1 1 0 0 0 1 1h5"/></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/> <path d="M14 11v6"/> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/> <path d="M3 6h18"/> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/> <circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/> <path d="M16 3.128a4 4 0 0 1 0 7.744"/> <path d="M22 21v-2a4 4 0 0 0-3-3.87"/> <circle cx="9" cy="7" r="4"/></symbol>
+</svg>
 
-<div class="topbar">
-  <div class="brand">🌏 나라의 인구 카드</div>
-  <a class="btn site" href="https://www.populationpyramids.org/population-density-by-country" target="_blank" rel="noopener">🔎 인구 밀도</a>
-  <a class="btn site" href="https://www.populationpyramid.net/" target="_blank" rel="noopener">📊 인구 피라미드</a>
-  <a class="btn padlet" href="https://padlet.com/ipad316283/padlet-s0269tb1aamld99iyga5" target="_blank" rel="noopener">📌 패들렛</a>
-  <span class="who" id="who"></span>
-  <span class="save-status" id="saveStatus"></span>
-  <button class="btn save" id="saveBtn" type="button">💾 저장하기</button>
-  <button class="btn" id="logoutBtn" type="button" title="저장하고 나가기">🚪 나가기</button>
-  <button class="btn" id="resetBtn" type="button" title="내 카드를 처음부터 다시 쓰기">🗑️</button>
-</div>
-
+<!-- 시작 화면 -->
 <div class="login-bg" id="loginBg">
+  <div class="blob" style="width:320px;height:320px;background:radial-gradient(closest-side, var(--primary-200), transparent);top:-120px;left:-100px;width:420px;height:420px"></div>
+  <div class="blob" style="width:260px;height:260px;background:radial-gradient(closest-side, var(--male-soft), transparent);bottom:-120px;right:6%;width:380px;height:380px"></div>
+  <div class="blob" style="width:200px;height:200px;background:radial-gradient(closest-side, var(--female-soft), transparent);top:14%;right:-80px;width:300px;height:300px"></div>
   <form class="login" id="loginForm" autocomplete="off">
-    <h1>🌏 나라의 인구 카드</h1>
-    <p>번호와 이름을 쓰고 시작해요.<br>지난번과 똑같이 쓰면 이어서 할 수 있어요.</p>
-    <label for="loginNum">번호</label>
-    <input id="loginNum" type="text" inputmode="numeric" placeholder="예) 3">
-    <label for="loginName">이름</label>
-    <input id="loginName" type="text" placeholder="예) 홍길동">
-    <button class="btn primary" type="submit" id="loginBtn">시작하기 ▶</button>
+    <div class="icon-badge"><svg class="i lg" aria-hidden="true"><use href="#i-globe"/></svg></div>
+    <h1>나라의 인구 카드</h1>
+    <p class="desc">번호와 이름을 쓰고 시작해요.<br>지난번과 똑같이 쓰면 이어서 할 수 있어요.</p>
+    <div class="field">
+      <label class="label" for="loginNum">번호</label>
+      <input class="input" id="loginNum" type="text" inputmode="numeric" placeholder="예) 3">
+    </div>
+    <div class="field">
+      <label class="label" for="loginName">이름</label>
+      <input class="input" id="loginName" type="text" placeholder="예) 홍길동">
+    </div>
+    <button class="btn primary lg" type="submit" id="loginBtn">시작하기 <svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
     <div class="err" id="loginErr"></div>
   </form>
 </div>
 
-<div class="sheet">
-  <div class="head">
-    <div class="flagbox">
-      <div class="flag-label">국기 그리기</div>
-      <canvas id="flag" width="360" height="240"></canvas>
-      <div class="flag-tools" id="swatches"></div>
-      <div class="flag-tools">
-        <button class="tool sel" data-tool="fill" type="button">🪣 채우기</button>
-        <button class="tool" data-tool="pen" type="button">✏️ 펜</button>
-        <button class="tool" data-tool="eraser" type="button">🧽 지우개</button>
+<!-- 상단 바 -->
+<header class="appbar">
+  <div class="appbar-inner">
+    <div class="brand"><span class="brand-mark"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg></span>인구 카드</div>
+    <span class="chip accent" id="who"></span>
+    <span class="save-status" id="saveStatus"></span>
+    <button class="btn primary" id="saveBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg>저장하기</button>
+    <button class="btn secondary" id="logoutBtn" type="button" title="저장하고 나가기"><svg class="i" aria-hidden="true"><use href="#i-log-out"/></svg>나가기</button>
+    <button class="btn secondary icon" id="resetBtn" type="button" title="내 카드를 처음부터 다시 쓰기" aria-label="처음부터 다시 쓰기"><svg class="i" aria-hidden="true"><use href="#i-trash-2"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <!-- 헤더 카드: 국기 + 나라 이름 + 학생 정보 -->
+  <section class="card">
+    <div class="hero">
+      <div class="flag-panel">
+        <div class="label" style="display:flex;align-items:center;gap:4px">국기 그리기
+          <button class="tip" type="button" data-tip="색을 고르고 채우기로 넓은 면을 칠하세요. 펜으로 선을 먼저 그은 뒤 채우면 칸이 나뉘어요."><svg class="i sm" aria-hidden="true"><use href="#i-info"/></svg></button>
+        </div>
+        <canvas id="flag" width="360" height="240"></canvas>
+        <div class="swatches" id="swatches"></div>
+        <div class="flag-tools">
+          <button class="tool sel" data-tool="fill" type="button" title="채우기"><svg class="i sm" aria-hidden="true"><use href="#i-paint-bucket"/></svg>채우기</button>
+          <button class="tool" data-tool="pen" type="button" title="펜"><svg class="i sm" aria-hidden="true"><use href="#i-pencil"/></svg>펜</button>
+          <button class="tool" data-tool="eraser" type="button" title="지우개"><svg class="i sm" aria-hidden="true"><use href="#i-eraser"/></svg>지우개</button>
+        </div>
+        <div class="flag-tools">
+          <button class="tool" data-size="4" type="button" title="가늘게"><span class="dot" style="width:4px;height:4px"></span></button>
+          <button class="tool sel" data-size="10" type="button" title="보통"><span class="dot" style="width:8px;height:8px"></span></button>
+          <button class="tool" data-size="24" type="button" title="굵게"><span class="dot" style="width:13px;height:13px"></span></button>
+          <span class="divider"></span>
+          <button class="tool" id="flagUndo" type="button" title="되돌리기" aria-label="되돌리기"><svg class="i sm" aria-hidden="true"><use href="#i-undo-2"/></svg></button>
+          <button class="tool" id="flagClear" type="button" title="모두 지우기" aria-label="모두 지우기"><svg class="i sm" aria-hidden="true"><use href="#i-brush-cleaning"/></svg></button>
+        </div>
       </div>
-      <div class="flag-tools">
-        <button class="tool" data-size="4" type="button">가늘게</button>
-        <button class="tool sel" data-size="10" type="button">보통</button>
-        <button class="tool" data-size="24" type="button">굵게</button>
-        <button class="tool" id="flagUndo" type="button">↩️</button>
-        <button class="tool" id="flagClear" type="button">🧹</button>
+
+      <div class="hero-info">
+        <div>
+          <div class="eyebrow"><svg class="i sm" aria-hidden="true"><use href="#i-search"/></svg>나라의 인구 특징을 조사하라!</div>
+          <div class="title-row">
+            <input class="title-input" type="text" id="country" data-key="country" placeholder="나라 이름" aria-label="내가 조사한 나라">
+            <span class="title-suffix">인구 카드</span>
+          </div>
+        </div>
+        <div class="meta-row">
+          <div class="field">
+            <span class="label">이름</span>
+            <input class="input" type="text" id="name" readonly>
+          </div>
+          <div class="field">
+            <span class="label">나라의 세트</span>
+            <div class="seg" id="setBox">
+              <label><input type="radio" name="set" value="A"><span>A</span></label>
+              <label><input type="radio" name="set" value="B"><span>B</span></label>
+              <label><input type="radio" name="set" value="C"><span>C</span></label>
+            </div>
+          </div>
+        </div>
+        <div class="links">
+          <a class="btn secondary sm" href="https://www.populationpyramids.org/population-density-by-country" target="_blank" rel="noopener"><svg class="i sm" aria-hidden="true"><use href="#i-users"/></svg>인구 밀도 조사 사이트<svg class="i sm" aria-hidden="true"><use href="#i-external-link"/></svg></a>
+          <a class="btn secondary sm" href="https://www.populationpyramid.net/" target="_blank" rel="noopener"><svg class="i sm" aria-hidden="true"><use href="#i-chart-column"/></svg>인구 피라미드 조사 사이트<svg class="i sm" aria-hidden="true"><use href="#i-external-link"/></svg></a>
+          <a class="btn secondary sm" href="https://padlet.com/ipad316283/padlet-s0269tb1aamld99iyga5" target="_blank" rel="noopener"><svg class="i sm" aria-hidden="true"><use href="#i-sticky-note"/></svg>패들렛<svg class="i sm" aria-hidden="true"><use href="#i-external-link"/></svg></a>
+        </div>
       </div>
     </div>
-    <div class="titlebox">
-      <div class="title"><input type="text" id="country" data-key="country" placeholder="나라 이름"><span>인구 카드</span></div>
-      <div class="sub">나라의 인구 특징을 조사하라!</div>
-    </div>
-    <div class="infobox">
-      <label>▶ 이름 : <input type="text" id="name" readonly></label>
-      <label>▶ 내가 조사한 나라 : <input type="text" id="country2" placeholder="나라 이름"></label>
-      <label>▶ 나라의 세트 :
-        <span class="sets" id="setBox">
-          <label><input type="radio" name="set" value="A"><span>A</span></label>
-          <label><input type="radio" name="set" value="B"><span>B</span></label>
-          <label><input type="radio" name="set" value="C"><span>C</span></label>
-        </span>
-      </label>
-    </div>
+  </section>
+
+  <!-- 1, 2 -->
+  <div class="grid-2">
+    <section class="card">
+      <div class="sec-head"><span class="num">1</span><h2>인구수</h2>
+        <button class="tip" type="button" data-tip="숫자만 쓰면 쉼표는 자동으로 들어가요."><svg class="i sm" aria-hidden="true"><use href="#i-info"/></svg></button>
+      </div>
+      <div class="input-group">
+        <input class="input" type="text" id="population" data-key="population" inputmode="numeric" placeholder="51,700,000" aria-label="인구수">
+        <span class="unit">명</span>
+      </div>
+    </section>
+    <section class="card">
+      <div class="sec-head"><span class="num">2</span><h2>인구 밀도</h2>
+        <button class="tip" type="button" data-tip="1㎢ 넓이에 사람이 약 몇 명 사는지 써요. 인구 밀도 조사 사이트에서 찾을 수 있어요."><svg class="i sm" aria-hidden="true"><use href="#i-info"/></svg></button>
+        <span class="spacer"></span>
+        <a class="btn secondary sm" href="https://www.populationpyramids.org/population-density-by-country" target="_blank" rel="noopener">조사하기<svg class="i sm" aria-hidden="true"><use href="#i-external-link"/></svg></a>
+      </div>
+      <div class="input-group">
+        <span class="prefix">약</span>
+        <input class="input" type="text" id="density" data-key="density" inputmode="decimal" placeholder="515" aria-label="인구 밀도">
+        <span class="unit">명/㎢</span>
+      </div>
+    </section>
   </div>
 
-  <div class="body">
-    <div class="q">
-      <div class="inline-field">1. 인구수 : <input type="text" id="population" data-key="population" inputmode="numeric" placeholder="예) 51,700,000"> 명</div>
+  <!-- 3 -->
+  <section class="card">
+    <div class="sec-head"><span class="num">3</span><h2>인구 피라미드</h2>
+      <button class="tip" type="button" data-tip="칸 하나는 0.5%예요. 조사한 비율에 가장 가까운 칸을 클릭하면 가운데부터 그 칸까지 칠해져요. (예: 3.3% → 3.5% 칸, 3.2% → 3% 칸) 마지막 칸을 한 번 더 누르면 한 칸 줄어들어요. 옆으로 끌어서 칠해도 돼요."><svg class="i sm" aria-hidden="true"><use href="#i-info"/></svg></button>
+      <span class="spacer"></span>
+      <a class="btn secondary sm" href="https://www.populationpyramid.net/" target="_blank" rel="noopener">조사하기<svg class="i sm" aria-hidden="true"><use href="#i-external-link"/></svg></a>
     </div>
-    <div class="q">
-      <div class="inline-field">2. 인구 밀도 : 약 <input type="text" class="short" id="density" data-key="density" inputmode="decimal" placeholder="예) 515"> 명 / ㎢
-        <a class="btn site small" href="https://www.populationpyramids.org/population-density-by-country" target="_blank" rel="noopener">🔎 조사하러 가기</a>
+    <div class="pyr-bar">
+      <span class="status-chip reading" id="reading"><svg class="i sm" aria-hidden="true"><use href="#i-mouse-pointer-click"/></svg>칸 위에 마우스를 올려 보세요</span>
+      <span class="status-chip" id="pyrTotal"></span>
+      <span style="flex:1"></span>
+      <button class="btn secondary sm" id="pyrClear" type="button"><svg class="i sm" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>피라미드 지우기</button>
+    </div>
+    <div class="pyr-wrap"><div class="pyr" id="pyr"></div></div>
+  </section>
+
+  <!-- 4 -->
+  <section class="card">
+    <div class="sec-head"><span class="num">4</span><h2>연령별 인구 구조</h2>
+      <button class="tip" type="button" data-tip="조사 사이트에서 찾은 비율을 써요. 세 비율을 더하면 100%가 돼야 해요. 각 칸의 ⓘ에서 피라미드로 계산한 값과 비교해 볼 수 있어요."><svg class="i sm" aria-hidden="true"><use href="#i-info"/></svg></button>
+    </div>
+    <div class="ages">
+      <div class="age-tile t1">
+        <div class="top"><div><div class="name">유소년층</div><div class="range">0~14세</div></div>
+          <button class="tip" type="button" id="calcYoung" data-tip=""><svg class="i sm" aria-hidden="true"><use href="#i-info"/></svg></button></div>
+        <div class="input-group"><input class="input" type="text" id="young" data-key="young" inputmode="decimal" aria-label="유소년층 비율"><span class="unit">%</span></div>
+      </div>
+      <div class="age-tile t2">
+        <div class="top"><div><div class="name">청장년층</div><div class="range">15~64세</div></div>
+          <button class="tip" type="button" id="calcAdult" data-tip=""><svg class="i sm" aria-hidden="true"><use href="#i-info"/></svg></button></div>
+        <div class="input-group"><input class="input" type="text" id="adult" data-key="adult" inputmode="decimal" aria-label="청장년층 비율"><span class="unit">%</span></div>
+      </div>
+      <div class="age-tile t3">
+        <div class="top"><div><div class="name">노년층</div><div class="range">65세 이상</div></div>
+          <button class="tip" type="button" id="calcOld" data-tip=""><svg class="i sm" aria-hidden="true"><use href="#i-info"/></svg></button></div>
+        <div class="input-group"><input class="input" type="text" id="old" data-key="old" inputmode="decimal" aria-label="노년층 비율"><span class="unit">%</span></div>
       </div>
     </div>
+    <div class="sum-row"><span class="status-chip" id="ageSum"></span></div>
+  </section>
 
-    <div class="q">
-      <h3>3. 인구 피라미드
-        <a class="btn site small" href="https://www.populationpyramid.net/" target="_blank" rel="noopener">📊 조사하러 가기</a>
-      </h3>
-      <div class="hint">👉 칸 하나 = <b>0.5%</b>예요. 조사한 비율에 가장 가까운 칸을 클릭하면 가운데부터 그 칸까지 색칠돼요. (예: 3.3% → 3.5% 칸, 3.2% → 3% 칸) &nbsp;마지막 칸을 한 번 더 누르면 한 칸 줄어들어요.</div>
-      <div class="pyr-tools">
-        <span class="reading" id="reading">칸 위에 마우스를 올려 보세요.</span>
-        <span class="pyr-total" id="pyrTotal">합계 0%</span>
-        <button class="btn small" id="pyrClear" type="button">피라미드 지우기</button>
+  <!-- 5 -->
+  <section class="card">
+    <div class="sec-head"><span class="num">5</span><h2>조사한 내용을 바탕으로 답해 봅시다</h2></div>
+    <div class="qs">
+      <div>
+        <label class="q-label" for="a1"><span class="q-no">1</span> 가장 넓게 나타난 연령 구간</label>
+        <textarea class="input" id="a1" data-key="a1" placeholder="예) 남자, 여자 모두 40~44세 구간이 가장 넓어요."></textarea>
       </div>
-      <div class="pyr-wrap"><div class="pyr" id="pyr"></div></div>
-    </div>
-
-    <div class="q">
-      <h3>4. 연령별 인구 구조</h3>
-      <div class="ages">
-        <div>
-          <div class="h" style="background:var(--young)">유소년층 비율<small>0~14세</small></div>
-          <div class="b"><input type="text" id="young" data-key="young" inputmode="decimal"> %</div>
-          <div class="calc" id="calcYoung"></div>
+      <div>
+        <div class="q-label"><span class="q-no">2</span> 유소년층과 노년층 중 비율이 더 높은 쪽은?</div>
+        <div class="seg big" id="a2Box">
+          <label><input type="radio" name="a2" value="유소년층"><span>유소년층</span></label>
+          <label><input type="radio" name="a2" value="노년층"><span>노년층</span></label>
         </div>
-        <div>
-          <div class="h" style="background:var(--adult)">청장년층 비율<small>15~64세</small></div>
-          <div class="b"><input type="text" id="adult" data-key="adult" inputmode="decimal"> %</div>
-          <div class="calc" id="calcAdult"></div>
-        </div>
-        <div>
-          <div class="h" style="background:var(--old)">노년층 비율<small>65세 이상</small></div>
-          <div class="b"><input type="text" id="old" data-key="old" inputmode="decimal"> %</div>
-          <div class="calc" id="calcOld"></div>
-        </div>
       </div>
-      <div class="hint" id="ageSum" style="margin-top:6px"></div>
-    </div>
-
-    <div class="q">
-      <h3>5. 조사한 내용을 바탕으로 답해 봅시다.</h3>
-      <div class="sub-q">① 가장 넓게 나타난 연령 구간</div>
-      <textarea class="ans" id="a1" data-key="a1" placeholder="예) 남자, 여자 모두 40~44세 구간이 가장 넓어요."></textarea>
-      <div class="sub-q">② 유소년층과 노년층 중 비율이 더 높은 쪽은?</div>
-      <div class="choice" id="a2Box">
-        <label><input type="radio" name="a2" value="유소년층"><span>유소년층</span></label>
-        <label><input type="radio" name="a2" value="노년층"><span>노년층</span></label>
+      <div>
+        <label class="q-label" for="a3"><span class="q-no">3</span> 이 나라의 인구 구조에서 발견한 특징을 한 문장으로 써 봅시다</label>
+        <textarea class="input" id="a3" data-key="a3" placeholder="이 나라의 인구 구조는 ..."></textarea>
       </div>
-      <div class="sub-q">③ 이 나라의 인구 구조에서 발견한 특징을 한 문장으로 써 봅시다.</div>
-      <textarea class="ans" id="a3" data-key="a3" placeholder="이 나라의 인구 구조는 ..."></textarea>
     </div>
+  </section>
 
-    <div class="finish">
-      <button class="btn primary" id="doneBtn" type="button">✅ 작성 완료! 패들렛에 올리기</button>
-    </div>
+  <div class="finish">
+    <button class="btn primary lg" id="doneBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-circle-check"/></svg>작성 완료하고 패들렛에 올리기</button>
+  </div>
+</main>
+
+<!-- 빈칸 안내 -->
+<div class="overlay" id="warnBox">
+  <div class="dialog narrow" role="dialog" aria-modal="true" aria-labelledby="warnTitle">
+    <div class="icon-badge"><svg class="i lg" aria-hidden="true"><use href="#i-hand"/></svg></div>
+    <h2 id="warnTitle">아직 다 쓰지 않았어요</h2>
+    <p class="desc">아래 빈칸을 모두 채워야 완료할 수 있어요.<br>표시된 곳을 채워 주세요.</p>
+    <ul class="miss-list" id="warnList"></ul>
+    <button class="btn primary" id="warnOk" type="button" style="width:100%">채우러 가기</button>
   </div>
 </div>
 
-<!-- 완료 모달 -->
-<div class="modal-bg" id="modal">
-  <div class="modal">
-    <h2>🎉 다 썼어요! 패들렛에 올려 볼까요?</h2>
+<!-- 완료 -->
+<div class="overlay" id="modal">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="doneTitle">
+    <h2 id="doneTitle">다 썼어요! 패들렛에 올려 볼까요?</h2>
+    <p class="desc">순서대로 따라 하면 돼요.</p>
     <ol class="steps">
-      <li><b>🖼️ 카드 그림 복사</b>를 누르고, <b>📌 패들렛 열기</b>를 눌러요.</li>
-      <li>패들렛에서 <b>＋</b> 버튼을 눌러 새 게시물을 만들고, 게시물 안에서 <b>Ctrl + V</b> 로 붙여넣어요.</li>
-      <li>다시 이 창으로 와서 <b>📝 글 복사</b>를 누르고, 게시물 본문에 <b>Ctrl + V</b> 로 붙여넣은 뒤 게시해요.</li>
+      <li><span class="n">1</span><div class="t">카드 그림을 복사해요<small>국기와 피라미드가 들어간 카드 전체가 그림으로 복사돼요.</small></div>
+        <button class="btn primary sm" id="copyImg" type="button"><svg class="i sm" aria-hidden="true"><use href="#i-image"/></svg>카드 그림 복사</button></li>
+      <li><span class="n">2</span><div class="t">패들렛에서 ＋를 누르고 붙여넣어요<small>새 게시물 안에서 <span class="kbd">Ctrl</span> + <span class="kbd">V</span></small></div>
+        <a class="btn secondary sm" href="https://padlet.com/ipad316283/padlet-s0269tb1aamld99iyga5" target="_blank" rel="noopener"><svg class="i sm" aria-hidden="true"><use href="#i-sticky-note"/></svg>패들렛 열기</a></li>
+      <li><span class="n">3</span><div class="t">글을 복사해서 본문에 붙여넣고 게시해요<small>이 창으로 돌아와서 복사한 뒤 본문에 <span class="kbd">Ctrl</span> + <span class="kbd">V</span></small></div>
+        <button class="btn primary sm" id="copyText" type="button"><svg class="i sm" aria-hidden="true"><use href="#i-file-text"/></svg>글 복사</button></li>
     </ol>
-    <div class="modal-actions">
-      <button class="btn primary" id="copyImg" type="button">🖼️ 카드 그림 복사</button>
-      <button class="btn primary" id="copyText" type="button">📝 글 복사</button>
-      <a class="btn padlet" href="https://padlet.com/ipad316283/padlet-s0269tb1aamld99iyga5" target="_blank" rel="noopener">📌 패들렛 열기</a>
-      <button class="btn" id="saveImg" type="button">💾 그림 파일로 저장</button>
-      <button class="btn" id="closeModal" type="button" style="margin-left:auto">✏️ 더 고치기</button>
-    </div>
     <div class="preview">
       <img id="cardImg" alt="인구 카드 미리보기">
-      <textarea id="outText" readonly></textarea>
+      <textarea id="outText" readonly aria-label="복사할 글"></textarea>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn secondary" id="saveImg" type="button"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>그림 파일로 저장</button>
+      <button class="btn secondary" id="closeModal" type="button"><svg class="i" aria-hidden="true"><use href="#i-pen-line"/></svg>더 고치기</button>
     </div>
   </div>
 </div>
 
-<div class="warn-box" id="warnBox">
-  <div class="inner">
-    <h2>✋ 아직 다 쓰지 않았어요!</h2>
-    <p>아래 빈칸을 모두 채워야 완료할 수 있어요.<br>빨간 테두리가 있는 곳을 채워 주세요.</p>
-    <ul id="warnList"></ul>
-    <button class="btn primary" id="warnOk" type="button">채우러 가기</button>
-  </div>
-</div>
-
-<div class="toast" id="toast"></div>
+<div id="tipLayer" role="tooltip"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (() => {
-  const PADLET = 'https://padlet.com/ipad316283/padlet-s0269tb1aamld99iyga5';
   const AGES = ['100+','95~99','90~94','85~89','80~84','75~79','70~74','65~69','60~64','55~59','50~54','45~49','40~44','35~39','30~34','25~29','20~24','15~19','10~14','5~9','0~4'];
   const CELLS = 20;          // 한쪽 칸 수
   const STEP = 0.5;          // 칸 하나 = 0.5%
   const $ = id => document.getElementById(id);
+  const ic = (n, cls = 'sm') => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
   const state = {
     country: '', name: '', set: '', population: '', density: '',
@@ -394,12 +534,12 @@
     const time = d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
     return d.toDateString() === now.toDateString() ? time : `${d.getMonth() + 1}월 ${d.getDate()}일 ${time}`;
   };
-  function updateStatus(text, cls) {
+  function updateStatus(busy) {
     const el = $('saveStatus');
-    if (text) { el.textContent = text; el.className = 'save-status ' + (cls || ''); return; }
-    if (dirty) { el.textContent = '✏️ 저장 안 한 내용이 있어요' + (lastSaved ? ` (마지막 저장 ${hhmm(lastSaved)})` : ''); el.className = 'save-status dirty'; }
-    else if (lastSaved) { el.textContent = `✅ ${hhmm(lastSaved)} 저장됨`; el.className = 'save-status ok'; }
-    else { el.textContent = ''; }
+    if (busy) { el.innerHTML = ic('loader-circle') + '저장하는 중…'; el.className = 'save-status'; return; }
+    if (dirty) { el.innerHTML = ic('clock') + '저장 안 한 내용이 있어요' + (lastSaved ? ` · 마지막 저장 ${hhmm(lastSaved)}` : ''); el.className = 'save-status dirty'; }
+    else if (lastSaved) { el.innerHTML = ic('check') + `${hhmm(lastSaved)} 저장됨`; el.className = 'save-status'; }
+    else { el.innerHTML = ''; }
   }
   // 내용이 바뀌면 표시만 해 두고, 5분마다 / 저장 버튼 / 창을 닫을 때 저장
   function save() {
@@ -420,7 +560,7 @@
     let ok = true, cloudOk = true;
     try { saveLocal(t); } catch (e) { ok = false; }
     if (CLOUD_URL) {
-      updateStatus('⏳ 저장하는 중…');
+      updateStatus(true);
       try {
         const res = await fetch(CLOUD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload() });
         const j = await res.json();
@@ -431,9 +571,9 @@
     if (ok || cloudOk) { dirty = false; lastSaved = t; }
     updateStatus();
     if (how === 'manual') {
-      if (!ok && !cloudOk) toast('⚠️ 저장하지 못했어요. 선생님께 알려 주세요.');
-      else if (CLOUD_URL && !cloudOk) toast('⚠️ 인터넷 저장은 실패하고 이 컴퓨터에만 저장했어요.');
-      else toast('💾 저장했어요!');
+      if (!ok && !cloudOk) toast('저장하지 못했어요. 선생님께 알려 주세요.', 'circle-alert');
+      else if (CLOUD_URL && !cloudOk) toast('인터넷 저장은 실패하고 이 컴퓨터에만 저장했어요.', 'circle-alert');
+      else toast('저장했어요!');
     }
     return ok || cloudOk;
   }
@@ -456,15 +596,39 @@
     try { saveLocal(Date.now()); } catch (e) {}
     if (CLOUD_URL && navigator.sendBeacon) navigator.sendBeacon(CLOUD_URL, new Blob([payload()], { type: 'text/plain;charset=utf-8' }));
   });
-  window.addEventListener('beforeunload', e => {
+  window.addEventListener('beforeunload', () => {
     if (!student || !dirty) return;
     try { saveLocal(Date.now()); } catch (err) {}
   });
 
-  function toast(msg) {
-    const t = $('toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
+  function toast(msg, icon = 'circle-check') {
+    const t = $('toast'); t.innerHTML = ic(icon) + '<span></span>'; t.lastChild.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2400);
   }
+
+  // ---------- ⓘ 툴팁 ----------
+  const tipLayer = $('tipLayer');
+  let tipFor = null;
+  function showTip(btn) {
+    const text = btn.dataset.tip;
+    if (!text) return;
+    tipFor = btn;
+    tipLayer.textContent = text;
+    tipLayer.classList.add('show');
+    const r = btn.getBoundingClientRect(), w = tipLayer.offsetWidth, h = tipLayer.offsetHeight;
+    let left = r.left + r.width / 2 - w / 2;
+    left = Math.max(12, Math.min(left, window.innerWidth - w - 12));
+    let top = r.bottom + 8;
+    if (top + h > window.innerHeight - 12) top = r.top - h - 8;
+    tipLayer.style.left = left + 'px'; tipLayer.style.top = top + 'px';
+  }
+  function hideTip() { tipFor = null; tipLayer.classList.remove('show'); }
+  document.addEventListener('mouseover', e => { const b = e.target.closest('.tip'); if (b && b !== tipFor) showTip(b); });
+  document.addEventListener('mouseout', e => { const b = e.target.closest('.tip'); if (b && !b.contains(e.relatedTarget)) hideTip(); });
+  document.addEventListener('focusin', e => { const b = e.target.closest('.tip'); if (b) showTip(b); });
+  document.addEventListener('focusout', e => { if (e.target.closest('.tip')) hideTip(); });
+  document.addEventListener('click', e => { const b = e.target.closest('.tip'); if (b) { tipFor === b && tipLayer.classList.contains('show') ? hideTip() : showTip(b); } });
+  window.addEventListener('scroll', () => { if (tipFor) showTip(tipFor); }, { passive: true });
 
   // ---------- 텍스트 입력 ----------
   function bindInputs() {
@@ -472,14 +636,9 @@
       el.value = state[el.dataset.key] || '';
       el.addEventListener('input', () => {
         state[el.dataset.key] = el.value;
-        if (el.id === 'country') $('country2').value = el.value;
         if (['young','adult','old'].includes(el.id)) updateAgeSum();
         save();
       });
-    });
-    $('country2').value = state.country;
-    $('country2').addEventListener('input', e => {
-      state.country = e.target.value; $('country').value = e.target.value; save();
     });
     // 인구수: 숫자에 쉼표 자동
     $('population').addEventListener('input', e => {
@@ -500,31 +659,35 @@
   // ---------- 인구 피라미드 ----------
   const pyr = $('pyr');
   const fmt = n => (n * STEP).toFixed(1).replace(/\.0$/, '') + '%';
+  const CW = 15, SIDE_W = CELLS * CW, AGE_W = 72, VAL_W = 46;
 
   function buildPyramid() {
-    const cw = 15, sideW = CELLS * cw;
-    let html = `<div class="pyr-head"><div style="width:44px;border-bottom:1px solid #333"></div><div class="m" style="width:${sideW}px">남자</div><div style="width:74px;border-left:1px solid #333;border-right:1px solid #333">연령</div><div class="f" style="width:${sideW}px">여자</div><div style="width:44px;border-bottom:1px solid #333"></div></div>`;
+    let html = `<div class="pyr-head"><div style="width:${VAL_W}px"></div>`
+      + `<div class="lab" style="width:${SIDE_W}px"><i style="background:var(--male)"></i>남자</div>`
+      + `<div class="lab" style="width:${AGE_W}px;color:var(--text-2);font-size:13px">연령</div>`
+      + `<div class="lab" style="width:${SIDE_W}px"><i style="background:var(--female)"></i>여자</div>`
+      + `<div style="width:${VAL_W}px"></div></div>`;
     AGES.forEach((age, r) => {
       html += `<div class="pyr-row"><div class="val" id="vm${r}"></div>`;
       ['male','female'].forEach((side, si) => {
         if (si === 1) html += `<div class="age">${age}</div>`;
         html += `<div class="side ${side}">`;
         for (let c = 1; c <= CELLS; c++) {
-          const cls = c % 10 === 0 ? ' big' : (c % 2 === 0 ? ' major' : '');
-          html += `<div class="cell${cls}" data-side="${side}" data-row="${r}" data-col="${c}"></div>`;
+          html += `<div class="cell${c % 10 === 0 ? ' big' : ''}" data-side="${side}" data-row="${r}" data-col="${c}"></div>`;
         }
         html += `</div>`;
       });
       html += `<div class="val" id="vf${r}"></div></div>`;
     });
-    // 눈금
+    // 눈금 (5% 단위는 진하게)
     let axisM = '', axisF = '';
     for (let p = 1; p <= CELLS * STEP; p++) {
-      const off = (p / STEP) * cw;
-      axisM += `<span style="left:${sideW - off}px">${p}%</span>`;
-      axisF += `<span style="left:${off}px">${p}%</span>`;
+      const off = (p / STEP) * CW, cls = p % 5 === 0 ? ' class="strong"' : '';
+      axisM += `<span${cls} style="left:${SIDE_W - off}px">${p}%</span>`;
+      axisF += `<span${cls} style="left:${off}px">${p}%</span>`;
     }
-    html += `<div class="pyr-axis"><div style="width:44px"></div><div class="side" style="width:${sideW}px">${axisM}</div><div style="width:74px;text-align:center">0</div><div class="side" style="width:${sideW}px">${axisF}</div><div style="width:44px"></div></div>`;
+    html += `<div class="pyr-axis"><div style="width:${VAL_W}px"></div><div class="side" style="width:${SIDE_W}px">${axisM}</div>`
+      + `<div style="width:${AGE_W}px;text-align:center;padding-top:4px">0</div><div class="side" style="width:${SIDE_W}px">${axisF}</div><div style="width:${VAL_W}px"></div></div>`;
     pyr.innerHTML = html;
   }
 
@@ -558,18 +721,22 @@
     const g = ageGroupsFromPyramid();
     const el = $('pyrTotal');
     const t = g ? g.total : 0;
-    el.textContent = `색칠한 칸 합계: ${t.toFixed(1).replace(/\.0$/, '')}%` + (t ? (Math.abs(t - 100) <= 4 ? ' 👍 거의 100%예요!' : ' (모두 더하면 약 100%가 돼야 해요)') : '');
-    el.className = 'pyr-total' + (t ? (Math.abs(t - 100) <= 4 ? ' ok' : ' warn') : '');
-    const f = x => `피라미드로 계산하면 약 ${x.toFixed(1)}%`;
-    $('calcYoung').textContent = g ? f(g.young) : '';
-    $('calcAdult').textContent = g ? f(g.adult) : '';
-    $('calcOld').textContent = g ? f(g.old) : '';
+    const good = t && Math.abs(t - 100) <= 4;
+    el.innerHTML = (good ? ic('check') : ic('sigma')) + `색칠한 칸 합계 ${t.toFixed(1).replace(/\.0$/, '')}%` + (t ? (good ? ' · 거의 100%예요' : ' · 모두 더하면 약 100%가 돼야 해요') : '');
+    el.className = 'status-chip' + (good ? ' ok' : '');
+    const f = x => `피라미드로 계산하면 약 ${x.toFixed(1)}%예요. 내가 쓴 값과 비교해 보세요.`;
+    const none = '인구 피라미드를 칠하면 계산한 값을 알려 줘요.';
+    $('calcYoung').dataset.tip = g ? f(g.young) : none;
+    $('calcAdult').dataset.tip = g ? f(g.adult) : none;
+    $('calcOld').dataset.tip = g ? f(g.old) : none;
   }
   function updateAgeSum() {
+    const el = $('ageSum');
     const n = ['young','adult','old'].map(k => parseFloat(state[k]));
-    if (n.some(isNaN)) { $('ageSum').textContent = '세 비율을 더하면 100%가 되는지 확인해 보세요.'; return; }
-    const s = n.reduce((a, b) => a + b, 0);
-    $('ageSum').textContent = `세 비율의 합: ${+s.toFixed(1)}%` + (Math.abs(s - 100) <= 1 ? ' 👍' : ' — 100%에 가까운지 다시 확인해 보세요.');
+    if (n.some(isNaN)) { el.innerHTML = ic('sigma') + '세 비율의 합은 100%가 돼야 해요'; el.className = 'status-chip'; return; }
+    const s = n.reduce((a, b) => a + b, 0), good = Math.abs(s - 100) <= 1;
+    el.innerHTML = (good ? ic('check') : ic('sigma')) + `세 비율의 합 ${+s.toFixed(1)}%` + (good ? '' : ' · 100%에 가까운지 다시 확인해 보세요');
+    el.className = 'status-chip' + (good ? ' ok' : '');
   }
 
   let drag = null, hoverKey = '';
@@ -579,12 +746,12 @@
   }
   function setHover(cell) {
     pyr.querySelectorAll('.cell.hov').forEach(c => c.classList.remove('hov'));
-    if (!cell) { $('reading').textContent = '칸 위에 마우스를 올려 보세요.'; return; }
+    if (!cell) { $('reading').innerHTML = ic('mouse-pointer-click') + '칸 위에 마우스를 올려 보세요'; return; }
     const { side, row, col } = cell.dataset;
     pyr.querySelectorAll(`.cell[data-side="${side}"][data-row="${row}"]`).forEach(c => {
       if (+c.dataset.col <= +col) c.classList.add('hov');
     });
-    $('reading').textContent = `${side === 'male' ? '남자' : '여자'} ${AGES[row]}세 → ${fmt(+col)}`;
+    $('reading').innerHTML = `<i style="width:8px;height:8px;border-radius:2px;display:inline-block;background:var(--${side})"></i>${side === 'male' ? '남자' : '여자'} ${AGES[row]}세 → <b>${fmt(+col)}</b>`;
   }
   pyr.addEventListener('pointerdown', e => {
     const cell = cellAt(e.clientX, e.clientY);
@@ -613,6 +780,7 @@
 
   // ---------- 국기 그리기 ----------
   const flag = $('flag'), fctx = flag.getContext('2d', { willReadFrequently: true });
+  // 국기를 그리는 물감 색 (화면 디자인 색과는 별개)
   const COLORS = ['#e11d2a','#f97316','#facc15','#16a34a','#0ea5e9','#1d4ed8','#1e3a8a','#7c3aed','#7f1d1d','#000000','#6b7280','#ffffff'];
   let fColor = COLORS[0], fTool = 'fill', fSize = 10, drawing = false, lastPt = null;
   const undoStack = [];
@@ -623,7 +791,7 @@
 
   COLORS.forEach((col, i) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'swatch' + (i === 0 ? ' sel' : ''); b.style.background = col; b.title = col;
+    b.type = 'button'; b.className = 'swatch' + (i === 0 ? ' sel' : ''); b.style.background = col; b.title = col; b.setAttribute('aria-label', '색 ' + col);
     b.addEventListener('click', () => {
       fColor = col;
       document.querySelectorAll('.swatch').forEach(s => s.classList.remove('sel')); b.classList.add('sel');
@@ -728,7 +896,7 @@
 
   function buildText() {
     const L = [];
-    L.push(`🌏 ${val(state.country)} 인구 카드`);
+    L.push(`[${val(state.country)}] 인구 카드`);
     L.push(`이름: ${val(state.name)}  |  나라의 세트: ${state.set || '(빈칸)'}`);
     L.push('');
     L.push(`1. 인구수: ${val(state.population, '명')}`);
@@ -782,7 +950,7 @@
     return m;
   }
 
-  // 카드 그림 (canvas)
+  // ---------- 카드 그림 (canvas) ----------
   function wrapText(ctx, text, maxW) {
     const lines = []; let line = '';
     for (const ch of String(text)) {
@@ -792,102 +960,154 @@
     }
     lines.push(line); return lines;
   }
+  function rr(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  async function ensureFonts() {
+    // Pretendard는 필요한 글자만 내려받으므로 그림에 쓸 글자를 미리 불러옴
+    if (!document.fonts || !document.fonts.load) return;
+    const sample = buildText() + '0123456789%명㎢약연령남자여자유소년층청장년층노년층세이상조사한내용을바탕으로답해봅시다인구카드나라의특징을조사하라이름세트';
+    try {
+      await Promise.race([
+        Promise.all(['400', '600', '700', '800'].map(w => document.fonts.load(`${w} 16px "Pretendard Variable"`, sample))),
+        new Promise(r => setTimeout(r, 2500))
+      ]);
+    } catch (e) {}
+  }
   function renderCard() {
     const FONT = getComputedStyle(document.body).fontFamily;
-    const W = 900, S = 2;
+    const C = { primary: css('--primary'), male: css('--male'), female: css('--female'), bg: '#F4F5F8', text: '#1C1D26', text2: '#6B6E7B', text3: '#A0A3AE', border: '#E6E7EC', grid: '#F0F1F4', gridStrong: '#C4C7D0' };
+    const tint = a => `rgba(79, 70, 229, ${a})`;
+    const W = 900, S = 2, M = 28, P = 26, CWID = W - M * 2;
     const cv = document.createElement('canvas');
     const ctx = cv.getContext('2d');
-    // 높이 계산을 위해 먼저 답 줄 수 측정
-    ctx.font = `15px ${FONT}`;
-    const ansW = W - 80;
+    ctx.font = `400 15px ${FONT}`;
+    const ansW = CWID - P * 2 - 28;
     const a1 = wrapText(ctx, state.a1 || '', ansW), a3 = wrapText(ctx, state.a3 || '', ansW);
-    const rowH = 18, pyrTop = 330, pyrH = 24 + AGES.length * rowH + 20;
-    const ageTop = pyrTop + pyrH + 30;
-    const qTop = ageTop + 110;
-    const H = qTop + 40 + (30 + a1.length * 22 + 14) + 60 + (30 + a3.length * 22 + 14) + 30;
+    const rowH = 18, cw = 15, sideW = CELLS * cw, ageW = 70;
+
+    const H_HERO = 200, H_STAT = 112, H_PYR = 64 + 30 + AGES.length * rowH + 30, H_AGE = 170;
+    const ansH = n => n * 24 + 24;
+    const H_Q = 64 + (28 + ansH(a1.length)) + 18 + (28 + 48) + 18 + (28 + ansH(a3.length)) + 10;
+    const GAP = 18;
+    const H = M + H_HERO + GAP + H_STAT + GAP + H_PYR + GAP + H_AGE + GAP + H_Q + M;
     cv.width = W * S; cv.height = H * S; ctx.scale(S, S);
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
     ctx.textBaseline = 'middle';
-    const txt = (t, x, y, size = 15, color = '#1f2937', weight = 400, align = 'left') => {
+    const txt = (t, x, y, size = 15, color = C.text, weight = 400, align = 'left') => {
       ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(t, x, y);
     };
-    ctx.strokeStyle = '#333'; ctx.lineWidth = 3; ctx.strokeRect(6, 6, W - 12, H - 12);
-    // 머리
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(6, 6, W - 12, 140);
-    ctx.beginPath(); ctx.moveTo(230, 6); ctx.lineTo(230, 146); ctx.moveTo(610, 6); ctx.lineTo(610, 146); ctx.stroke();
-    ctx.drawImage(flag, 28, 22, 180, 120 * 0.95);
-    ctx.lineWidth = 1; ctx.strokeRect(28, 22, 180, 114);
-    txt(`${val(state.country)} 인구 카드`, 420, 62, 30, '#111', 800, 'center');
-    txt('나라의 인구 특징을 조사하라!', 420, 108, 15, '#374151', 400, 'center');
-    txt(`▶ 이름 : ${val(state.name)}`, 625, 42, 16);
-    txt(`▶ 내가 조사한 나라 : ${val(state.country)}`, 625, 76, 16);
-    txt(`▶ 나라의 세트 : ${state.set || '(빈칸)'}`, 625, 110, 16);
+    const card = (x, y, w, h) => {
+      ctx.save(); ctx.shadowColor = 'rgba(20,20,40,.07)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
+      rr(ctx, x, y, w, h, 16); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+    };
+    const secHead = (n, title, x, y) => {
+      rr(ctx, x, y, 28, 28, 8); ctx.fillStyle = tint(.12); ctx.fill();
+      txt(String(n), x + 14, y + 14.5, 14, C.primary, 800, 'center');
+      txt(title, x + 40, y + 14.5, 19, C.text, 700);
+    };
+    let y = M;
+    // 헤더
+    card(M, y, CWID, H_HERO);
+    const fx = M + P, fy = y + P, fw = 222, fh = 148;
+    ctx.save(); rr(ctx, fx, fy, fw, fh, 12); ctx.clip(); ctx.drawImage(flag, fx, fy, fw, fh); ctx.restore();
+    rr(ctx, fx, fy, fw, fh, 12); ctx.strokeStyle = C.border; ctx.lineWidth = 1; ctx.stroke();
+    const ix = fx + fw + 30;
+    txt('나라의 인구 특징을 조사하라!', ix, fy + 12, 13, C.primary, 700);
+    txt(`${val(state.country)} 인구 카드`, ix, fy + 52, 32, C.text, 800);
+    txt('이름', ix, fy + 98, 13, C.text2, 600);
+    txt(val(state.name), ix, fy + 124, 18, C.text, 700);
+    txt('나라의 세트', ix + 230, fy + 98, 13, C.text2, 600);
+    rr(ctx, ix + 230, fy + 110, 40, 30, 8); ctx.fillStyle = tint(.12); ctx.fill();
+    txt(state.set || '-', ix + 250, fy + 125.5, 16, C.primary, 800, 'center');
+    y += H_HERO + GAP;
     // 1, 2
-    txt(`1. 인구수 : ${val(state.population, ' 명')}`, 30, 182, 19, '#111', 700);
-    txt(`2. 인구 밀도 : 약 ${val(state.density, ' 명 / ㎢')}`, 30, 222, 19, '#111', 700);
-    txt('3. 인구 피라미드', 30, 268, 19, '#111', 700);
-    // 피라미드
-    const cw = 15, sideW = CELLS * cw, ageW = 74;
+    const half = (CWID - GAP) / 2;
+    [[1, '인구수', val(state.population, ' 명')], [2, '인구 밀도', '약 ' + val(state.density, ' 명/㎢')]].forEach(([n, t, v], i) => {
+      const x = M + i * (half + GAP);
+      card(x, y, half, H_STAT);
+      secHead(n, t, x + P, y + 22);
+      txt(v, x + half - P, y + 80, 24, C.text, 700, 'right');
+    });
+    y += H_STAT + GAP;
+    // 3. 피라미드
+    card(M, y, CWID, H_PYR);
+    secHead(3, '인구 피라미드', M + P, y + 22);
     const x0 = (W - (sideW * 2 + ageW)) / 2, mid0 = x0 + sideW, mid1 = mid0 + ageW;
-    let y = pyrTop - 30;
-    ctx.lineWidth = 1; ctx.strokeStyle = '#333';
-    ctx.strokeRect(x0, y, sideW * 2 + ageW, 24 + AGES.length * rowH);
-    txt('남자', x0 + sideW / 2, y + 12, 14, '#1d4ed8', 700, 'center');
-    txt('연령', mid0 + ageW / 2, y + 12, 14, '#111', 700, 'center');
-    txt('여자', mid1 + sideW / 2, y + 12, 14, '#be185d', 700, 'center');
-    ctx.beginPath(); ctx.moveTo(x0, y + 24); ctx.lineTo(x0 + sideW * 2 + ageW, y + 24); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(mid0, y); ctx.lineTo(mid0, y + 24 + AGES.length * rowH); ctx.moveTo(mid1, y); ctx.lineTo(mid1, y + 24 + AGES.length * rowH); ctx.stroke();
-    y += 24;
-    // 격자
-    for (let c = 1; c <= CELLS; c++) {
-      ctx.strokeStyle = c % 10 === 0 ? '#6b7280' : (c % 2 === 0 ? '#c4c9d1' : '#eceef1');
+    let py = y + 64;
+    rr(ctx, x0 + sideW / 2 - 30, py + 9, 8, 8, 2); ctx.fillStyle = C.male; ctx.fill();
+    txt('남자', x0 + sideW / 2 - 16, py + 13, 14, C.text, 700);
+    txt('연령', mid0 + ageW / 2, py + 13, 13, C.text2, 600, 'center');
+    rr(ctx, mid1 + sideW / 2 - 30, py + 9, 8, 8, 2); ctx.fillStyle = C.female; ctx.fill();
+    txt('여자', mid1 + sideW / 2 - 16, py + 13, 14, C.text, 700);
+    py += 30;
+    const gh = AGES.length * rowH;
+    ctx.lineWidth = 1;
+    for (let c = 0; c <= CELLS; c++) {
+      ctx.strokeStyle = c % 10 === 0 && c ? C.gridStrong : C.grid;
       ctx.beginPath();
-      ctx.moveTo(mid0 - c * cw, y); ctx.lineTo(mid0 - c * cw, y + AGES.length * rowH);
-      ctx.moveTo(mid1 + c * cw, y); ctx.lineTo(mid1 + c * cw, y + AGES.length * rowH);
+      ctx.moveTo(mid0 - c * cw + .5, py); ctx.lineTo(mid0 - c * cw + .5, py + gh);
+      ctx.moveTo(mid1 + c * cw - .5, py); ctx.lineTo(mid1 + c * cw - .5, py + gh);
       ctx.stroke();
     }
     AGES.forEach((a, r) => {
-      const ry = y + r * rowH;
-      ctx.strokeStyle = '#eceef1'; ctx.beginPath(); ctx.moveTo(x0, ry + rowH); ctx.lineTo(x0 + sideW * 2 + ageW, ry + rowH); ctx.stroke();
+      const ry = py + r * rowH;
+      ctx.strokeStyle = C.grid; ctx.beginPath();
+      ctx.moveTo(x0, ry + .5); ctx.lineTo(mid0, ry + .5); ctx.moveTo(mid1, ry + .5); ctx.lineTo(mid1 + sideW, ry + .5);
+      if (r === AGES.length - 1) { ctx.moveTo(x0, ry + rowH - .5); ctx.lineTo(mid0, ry + rowH - .5); ctx.moveTo(mid1, ry + rowH - .5); ctx.lineTo(mid1 + sideW, ry + rowH - .5); }
+      ctx.stroke();
       const m = state.male[r], f = state.female[r];
-      ctx.fillStyle = '#3b82f6'; ctx.fillRect(mid0 - m * cw, ry + 2, m * cw, rowH - 4);
-      ctx.fillStyle = '#f472b6'; ctx.fillRect(mid1, ry + 2, f * cw, rowH - 4);
-      txt(a, mid0 + ageW / 2, ry + rowH / 2, 12, '#111', 400, 'center');
-      if (m) txt(fmt(m), x0 - 6, ry + rowH / 2, 11, '#374151', 700, 'right');
-      if (f) txt(fmt(f), x0 + sideW * 2 + ageW + 6, ry + rowH / 2, 11, '#374151', 700, 'left');
+      ctx.fillStyle = C.male; ctx.fillRect(mid0 - m * cw, ry + 1, m * cw, rowH - 1);
+      ctx.fillStyle = C.female; ctx.fillRect(mid1, ry + 1, f * cw, rowH - 1);
+      txt(a, mid0 + ageW / 2, ry + rowH / 2 + .5, 11, C.text2, 600, 'center');
+      if (m) txt(fmt(m), x0 - 8, ry + rowH / 2 + .5, 11, C.text, 700, 'right');
+      if (f) txt(fmt(f), mid1 + sideW + 8, ry + rowH / 2 + .5, 11, C.text, 700, 'left');
     });
-    const ay = y + AGES.length * rowH + 10;
-    for (let p = 2; p <= CELLS * STEP; p += 2) {
-      txt(p + '%', mid0 - (p / STEP) * cw, ay, 10, '#4b5563', 400, 'center');
-      txt(p + '%', mid1 + (p / STEP) * cw, ay, 10, '#4b5563', 400, 'center');
+    const ay = py + gh + 12;
+    for (let p = 1; p <= CELLS * STEP; p++) {
+      const strong = p % 5 === 0;
+      txt(p + '%', mid0 - (p / STEP) * cw, ay, 10, strong ? C.text2 : C.text3, strong ? 700 : 400, 'center');
+      txt(p + '%', mid1 + (p / STEP) * cw, ay, 10, strong ? C.text2 : C.text3, strong ? 700 : 400, 'center');
     }
+    y += H_PYR + GAP;
     // 4. 연령별 인구 구조
-    txt('4. 연령별 인구 구조', 30, ageTop, 19, '#111', 700);
-    const boxes = [['유소년층 비율', '#4a86c5', state.young], ['청장년층 비율', '#2e8b57', state.adult], ['노년층 비율', '#f07f8f', state.old]];
-    const bw = (W - 80) / 3, by = ageTop + 20;
-    boxes.forEach(([label, color, v], i) => {
-      const bx = 40 + i * bw;
-      ctx.fillStyle = color; ctx.fillRect(bx, by, bw, 30);
-      ctx.strokeStyle = '#333'; ctx.strokeRect(bx, by, bw, 72);
-      txt(label, bx + bw / 2, by + 15, 15, '#fff', 800, 'center');
-      txt(pct(v), bx + bw / 2, by + 52, 20, '#111', 700, 'center');
+    card(M, y, CWID, H_AGE);
+    secHead(4, '연령별 인구 구조', M + P, y + 22);
+    const tiles = [['유소년층', '0~14세', state.young, .06], ['청장년층', '15~64세', state.adult, .12], ['노년층', '65세 이상', state.old, .24]];
+    const tg = 14, tw = (CWID - P * 2 - tg * 2) / 3, ty = y + 66;
+    tiles.forEach(([n, range, v, a], i) => {
+      const tx = M + P + i * (tw + tg);
+      rr(ctx, tx, ty, tw, 80, 14); ctx.fillStyle = tint(a); ctx.fill();
+      txt(n, tx + 16, ty + 24, 16, C.text, 700);
+      txt(range, tx + 16, ty + 50, 13, C.text2, 400);
+      txt(pct(v), tx + tw - 16, ty + 40, 24, C.text, 800, 'right');
     });
+    y += H_AGE + GAP;
     // 5. 질문
-    let qy = qTop;
-    txt('5. 조사한 내용을 바탕으로 답해 봅시다.', 30, qy, 19, '#111', 700); qy += 34;
-    const ansBox = (title, lines) => {
-      txt(title, 40, qy, 15, '#111', 700); qy += 16;
-      const h = lines.length * 22 + 14;
-      ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5; ctx.strokeRect(40, qy, W - 80, h);
-      lines.forEach((l, i) => txt(l, 52, qy + 18 + i * 22, 15));
+    card(M, y, CWID, H_Q);
+    secHead(5, '조사한 내용을 바탕으로 답해 봅시다', M + P, y + 22);
+    let qy = y + 64;
+    const qx = M + P, qw = CWID - P * 2;
+    const qBadge = (n, yy) => {
+      ctx.beginPath(); ctx.arc(qx + 11, yy + 10, 11, 0, Math.PI * 2); ctx.fillStyle = tint(.12); ctx.fill();
+      txt(n, qx + 11, yy + 10.5, 12, C.primary, 800, 'center');
+    };
+    const ansBox = (no, title, lines) => {
+      qBadge(no, qy); txt(title, qx + 30, qy + 10, 15, C.text, 700); qy += 28;
+      const h = ansH(lines.length);
+      rr(ctx, qx, qy, qw, h, 12); ctx.fillStyle = C.bg; ctx.fill();
+      lines.forEach((l, i) => txt(l, qx + 14, qy + 24 + i * 24, 15));
       qy += h + 18;
     };
-    ansBox('① 가장 넓게 나타난 연령 구간', a1);
-    txt('② 유소년층과 노년층 중 비율이 더 높은 쪽은?', 40, qy, 15, '#111', 700); qy += 16;
-    ctx.strokeRect(40, qy, W - 80, 36);
-    txt(state.a2 || '', 52, qy + 18, 16, '#111', 700); qy += 36 + 18;
-    ansBox('③ 이 나라의 인구 구조에서 발견한 특징을 한 문장으로 써 봅시다.', a3);
+    ansBox('1', '가장 넓게 나타난 연령 구간', a1);
+    qBadge('2', qy); txt('유소년층과 노년층 중 비율이 더 높은 쪽은?', qx + 30, qy + 10, 15, C.text, 700); qy += 28;
+    ctx.font = `700 15px ${FONT}`;
+    const bw = Math.max(110, ctx.measureText(state.a2 || '').width + 36);
+    rr(ctx, qx, qy, bw, 40, 10); ctx.fillStyle = tint(.12); ctx.fill();
+    txt(state.a2 || '-', qx + bw / 2, qy + 20.5, 15, C.primary, 700, 'center'); qy += 48 + 18;
+    ansBox('3', '이 나라의 인구 구조에서 발견한 특징을 한 문장으로 써 봅시다', a3);
     return cv;
   }
 
@@ -899,22 +1119,25 @@
       if (missFirst.focus && /INPUT|TEXTAREA/.test(missFirst.tagName)) setTimeout(() => missFirst.focus({ preventScroll: true }), 400);
     }
   });
-  // 채우면 빨간 테두리 없애기
+  // 채우면 빈칸 표시 없애기
   document.addEventListener('input', e => { const t = e.target.closest('.need'); if (t) t.classList.remove('need'); });
   document.addEventListener('change', e => { const t = e.target.closest('.need'); if (t) t.classList.remove('need'); });
   pyr.addEventListener('pointerup', () => pyr.classList.remove('need'));
   flag.addEventListener('pointerup', () => flag.classList.remove('need'));
-  function openModal() {
+  async function openModal() {
     document.querySelectorAll('.need').forEach(el => el.classList.remove('need'));
     const miss = missingList();
     if (miss.length) {
-      $('warnList').innerHTML = miss.map(x => `<li>${x.label}</li>`).join('');
-      miss.forEach(x => x.el.classList.add('need'));
+      $('warnList').innerHTML = '';
+      miss.forEach(x => { const li = document.createElement('li'); li.textContent = x.label; $('warnList').appendChild(li); x.el.classList.add('need'); });
       $('warnBox').classList.add('show');
       missFirst = miss[0].el;
       return;
     }
     saveNow('auto');
+    $('doneBtn').disabled = true;
+    await ensureFonts();
+    $('doneBtn').disabled = false;
     $('outText').value = buildText();
     cardCanvas = renderCard();
     $('cardImg').src = cardCanvas.toDataURL('image/png');
@@ -923,6 +1146,10 @@
   $('doneBtn').addEventListener('click', openModal);
   $('closeModal').addEventListener('click', () => $('modal').classList.remove('show'));
   $('modal').addEventListener('click', e => { if (e.target.id === 'modal') $('modal').classList.remove('show'); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    $('modal').classList.remove('show'); $('warnBox').classList.remove('show'); hideTip();
+  });
 
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); return true; }
@@ -933,7 +1160,7 @@
   }
   $('copyText').addEventListener('click', async () => {
     const ok = await copyText(buildText());
-    toast(ok ? '📝 글을 복사했어요! 패들렛 게시물 본문에 Ctrl+V 하세요.' : '복사가 안 됐어요. 오른쪽 글을 드래그해서 Ctrl+C 해 주세요.');
+    ok ? toast('글을 복사했어요! 패들렛 게시물 본문에 Ctrl+V 하세요.') : toast('복사가 안 됐어요. 아래 글을 드래그해서 Ctrl+C 해 주세요.', 'circle-alert');
   });
   function downloadImg() {
     const a = document.createElement('a');
@@ -945,17 +1172,18 @@
       if (!window.ClipboardItem || !navigator.clipboard.write) throw new Error('no clipboard');
       const blob = await new Promise(res => cardCanvas.toBlob(res, 'image/png'));
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      toast('🖼️ 카드 그림을 복사했어요! 패들렛 게시물에서 Ctrl+V 하세요.');
+      toast('카드 그림을 복사했어요! 패들렛 게시물에서 Ctrl+V 하세요.');
     } catch (e) {
       downloadImg();
-      toast('이 브라우저는 그림 복사가 안 돼서 파일로 저장했어요. 패들렛에 파일을 올려 주세요.');
+      toast('이 브라우저는 그림 복사가 안 돼서 파일로 저장했어요. 패들렛에 파일을 올려 주세요.', 'download');
     }
   });
-  $('saveImg').addEventListener('click', () => { downloadImg(); toast('💾 그림 파일을 저장했어요.'); });
+  $('saveImg').addEventListener('click', () => { downloadImg(); toast('그림 파일을 저장했어요.', 'download'); });
 
   // ---------- 시작 (번호·이름 확인) ----------
   buildPyramid();
   paintAll();
+  updateAgeSum();
   $('saveBtn').addEventListener('click', () => saveNow('manual'));
   $('logoutBtn').addEventListener('click', async () => {
     if (dirty) await saveNow('auto');
@@ -975,14 +1203,15 @@
     if (saved) { Object.assign(state, saved.data); lastSaved = saved.savedAt; }
     state.name = `${num}번 ${name}`;
     $('name').value = state.name;
-    $('who').textContent = `👤 ${state.name}`;
+    $('who').innerHTML = ic('user') + '<span></span>'; $('who').lastChild.textContent = state.name;
     bindInputs();
     paintAll();
     updateAgeSum();
     loadFlag();
     updateStatus();
     $('loginBg').classList.add('hide');
-    toast(saved ? `📂 ${hhmm(saved.savedAt)}에 저장한 내용을 불러왔어요. 이어서 해요!` : `👋 ${name}, 반가워요! 5분마다 자동으로 저장돼요.`);
+    saved ? toast(`${hhmm(saved.savedAt)}에 저장한 내용을 불러왔어요. 이어서 해요!`, 'folder-open')
+          : toast(`${name}, 반가워요! 5분마다 자동으로 저장돼요.`, 'hand');
   });
 })();
 </script>
