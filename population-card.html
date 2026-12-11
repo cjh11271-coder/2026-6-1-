@@ -178,6 +178,23 @@
   .warn-box .inner { background: #fff; border-radius: 18px; max-width: 460px; width: 100%; padding: 24px; text-align: center; }
   .warn-box h2 { margin: 0 0 10px; color: #b91c1c; }
   .warn-box ul { text-align: left; background: #fef2f2; border-radius: 10px; padding: 10px 14px 10px 32px; line-height: 1.8; color: #7f1d1d; font-weight: 700; }
+  .login-bg { position: fixed; inset: 0; z-index: 70; background: linear-gradient(135deg,#4f46e5,#0ea5e9); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .login-bg.hide { display: none; }
+  .login { background: #fff; border-radius: 22px; padding: 30px 28px; width: 100%; max-width: 400px; box-shadow: 0 20px 50px rgba(0,0,0,.25); text-align: center; }
+  .login h1 { margin: 0 0 4px; font-size: 26px; }
+  .login p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  .login label { display: block; text-align: left; font-weight: 700; font-size: 14px; margin: 12px 0 6px; }
+  .login input { width: 100%; font-size: 20px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; font-family: inherit; outline: none; background: #f9fafb; }
+  .login input:focus { border-color: var(--accent); background: #fff; }
+  .login .btn { width: 100%; justify-content: center; margin-top: 20px; font-size: 18px; padding: 12px; }
+  .login .err { color: #b91c1c; font-size: 14px; min-height: 20px; margin-top: 10px; }
+  .who { font-weight: 800; background: #eef2ff; color: #3730a3; padding: 6px 10px; border-radius: 10px; font-size: 14px; }
+  .save-status { font-size: 13px; color: var(--muted); }
+  .save-status.dirty { color: #b45309; }
+  .save-status.ok { color: #15803d; }
+  .btn.save { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .btn.save:hover { background: #15803d; }
+  input[readonly] { color: #374151; background: #f3f4f6 !important; border-bottom-color: #d1d5db !important; }
   .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 15px; z-index: 60; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.show { opacity: 1; }
 
@@ -192,10 +209,27 @@
 
 <div class="topbar">
   <div class="brand">🌏 나라의 인구 카드</div>
-  <a class="btn site" href="https://www.populationpyramids.org/population-density-by-country" target="_blank" rel="noopener">🔎 인구 밀도 조사 사이트</a>
-  <a class="btn site" href="https://www.populationpyramid.net/" target="_blank" rel="noopener">📊 인구 피라미드 조사 사이트</a>
+  <a class="btn site" href="https://www.populationpyramids.org/population-density-by-country" target="_blank" rel="noopener">🔎 인구 밀도</a>
+  <a class="btn site" href="https://www.populationpyramid.net/" target="_blank" rel="noopener">📊 인구 피라미드</a>
   <a class="btn padlet" href="https://padlet.com/ipad316283/padlet-s0269tb1aamld99iyga5" target="_blank" rel="noopener">📌 패들렛</a>
-  <button class="btn" id="resetBtn" type="button">🗑️ 처음부터</button>
+  <span class="who" id="who"></span>
+  <span class="save-status" id="saveStatus"></span>
+  <button class="btn save" id="saveBtn" type="button">💾 저장하기</button>
+  <button class="btn" id="logoutBtn" type="button" title="저장하고 나가기">🚪 나가기</button>
+  <button class="btn" id="resetBtn" type="button" title="내 카드를 처음부터 다시 쓰기">🗑️</button>
+</div>
+
+<div class="login-bg" id="loginBg">
+  <form class="login" id="loginForm" autocomplete="off">
+    <h1>🌏 나라의 인구 카드</h1>
+    <p>번호와 이름을 쓰고 시작해요.<br>지난번과 똑같이 쓰면 이어서 할 수 있어요.</p>
+    <label for="loginNum">번호</label>
+    <input id="loginNum" type="text" inputmode="numeric" placeholder="예) 3">
+    <label for="loginName">이름</label>
+    <input id="loginName" type="text" placeholder="예) 홍길동">
+    <button class="btn primary" type="submit" id="loginBtn">시작하기 ▶</button>
+    <div class="err" id="loginErr"></div>
+  </form>
 </div>
 
 <div class="sheet">
@@ -222,7 +256,7 @@
       <div class="sub">나라의 인구 특징을 조사하라!</div>
     </div>
     <div class="infobox">
-      <label>▶ 이름 : <input type="text" id="name" data-key="name" placeholder="번호와 이름"></label>
+      <label>▶ 이름 : <input type="text" id="name" readonly></label>
       <label>▶ 내가 조사한 나라 : <input type="text" id="country2" placeholder="나라 이름"></label>
       <label>▶ 나라의 세트 :
         <span class="sets" id="setBox">
@@ -334,7 +368,6 @@
 
 <script>
 (() => {
-  const STORE = 'population-card-v1';
   const PADLET = 'https://padlet.com/ipad316283/padlet-s0269tb1aamld99iyga5';
   const AGES = ['100+','95~99','90~94','85~89','80~84','75~79','70~74','65~69','60~64','55~59','50~54','45~49','40~44','35~39','30~34','25~29','20~24','15~19','10~14','5~9','0~4'];
   const CELLS = 20;          // 한쪽 칸 수
@@ -349,19 +382,84 @@
   };
 
   // ---------- 저장 / 불러오기 ----------
-  let saveTimer;
+  // 같은 컴퓨터에서는 브라우저에, CLOUD_URL을 넣으면 구글 시트에도 저장돼요.
+  const CLOUD_URL = '';
+  const AUTOSAVE_MS = 5 * 60 * 1000;   // 5분마다 자동 저장
+  const PREFIX = 'population-card:';
+  let student = null;                    // { num, name, key }
+  let dirty = false, lastSaved = 0, saving = false;
+
+  const hhmm = t => {
+    const d = new Date(t), now = new Date();
+    const time = d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    return d.toDateString() === now.toDateString() ? time : `${d.getMonth() + 1}월 ${d.getDate()}일 ${time}`;
+  };
+  function updateStatus(text, cls) {
+    const el = $('saveStatus');
+    if (text) { el.textContent = text; el.className = 'save-status ' + (cls || ''); return; }
+    if (dirty) { el.textContent = '✏️ 저장 안 한 내용이 있어요' + (lastSaved ? ` (마지막 저장 ${hhmm(lastSaved)})` : ''); el.className = 'save-status dirty'; }
+    else if (lastSaved) { el.textContent = `✅ ${hhmm(lastSaved)} 저장됨`; el.className = 'save-status ok'; }
+    else { el.textContent = ''; }
+  }
+  // 내용이 바뀌면 표시만 해 두고, 5분마다 / 저장 버튼 / 창을 닫을 때 저장
   function save() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {}
-    }, 200);
+    if (!student) return;
+    if (!dirty) { dirty = true; updateStatus(); }
   }
-  function load() {
-    try {
-      const s = JSON.parse(localStorage.getItem(STORE) || 'null');
-      if (s) Object.assign(state, s);
-    } catch (e) {}
+  function payload() {
+    return JSON.stringify({ action: 'save', key: student.key, num: student.num, name: student.name,
+      country: state.country, savedAt: Date.now(), data: state });
   }
+  function saveLocal(t) {
+    localStorage.setItem(PREFIX + student.key, JSON.stringify({ savedAt: t, data: state }));
+  }
+  async function saveNow(how) {
+    if (!student || saving) return false;
+    saving = true;
+    const t = Date.now();
+    let ok = true, cloudOk = true;
+    try { saveLocal(t); } catch (e) { ok = false; }
+    if (CLOUD_URL) {
+      updateStatus('⏳ 저장하는 중…');
+      try {
+        const res = await fetch(CLOUD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload() });
+        const j = await res.json();
+        if (!j.ok) throw new Error(j.error || 'fail');
+      } catch (e) { cloudOk = false; }
+    }
+    saving = false;
+    if (ok || cloudOk) { dirty = false; lastSaved = t; }
+    updateStatus();
+    if (how === 'manual') {
+      if (!ok && !cloudOk) toast('⚠️ 저장하지 못했어요. 선생님께 알려 주세요.');
+      else if (CLOUD_URL && !cloudOk) toast('⚠️ 인터넷 저장은 실패하고 이 컴퓨터에만 저장했어요.');
+      else toast('💾 저장했어요!');
+    }
+    return ok || cloudOk;
+  }
+  async function loadSaved(key) {
+    let best = null;
+    try { const l = JSON.parse(localStorage.getItem(PREFIX + key) || 'null'); if (l && l.data) best = l; } catch (e) {}
+    if (CLOUD_URL) {
+      try {
+        const res = await fetch(CLOUD_URL + '?action=load&key=' + encodeURIComponent(key));
+        const j = await res.json();
+        if (j.ok && j.data && (!best || j.savedAt > best.savedAt)) best = { savedAt: j.savedAt, data: j.data };
+      } catch (e) {}
+    }
+    return best;
+  }
+  setInterval(() => { if (dirty) saveNow('auto'); }, AUTOSAVE_MS);
+  // 창을 닫거나 다른 탭으로 갈 때도 이 컴퓨터에 저장
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden' || !student || !dirty) return;
+    try { saveLocal(Date.now()); } catch (e) {}
+    if (CLOUD_URL && navigator.sendBeacon) navigator.sendBeacon(CLOUD_URL, new Blob([payload()], { type: 'text/plain;charset=utf-8' }));
+  });
+  window.addEventListener('beforeunload', e => {
+    if (!student || !dirty) return;
+    try { saveLocal(Date.now()); } catch (err) {}
+  });
 
   function toast(msg) {
     const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -616,7 +714,12 @@
   // ---------- 처음부터 ----------
   $('resetBtn').addEventListener('click', () => {
     if (!confirm('지금까지 쓴 내용을 모두 지우고 처음부터 할까요?')) return;
-    localStorage.removeItem(STORE); location.reload();
+    if (!confirm('정말 지울까요? 지운 내용은 되돌릴 수 없어요.')) return;
+    const fresh = { country: '', set: '', population: '', density: '', young: '', adult: '', old: '', a1: '', a2: '', a3: '',
+      male: Array(AGES.length).fill(0), female: Array(AGES.length).fill(0), flag: '' };
+    Object.assign(state, fresh);
+    dirty = true;
+    saveNow('auto').then(() => location.reload());
   });
 
   // ---------- 결과 만들기 ----------
@@ -811,6 +914,7 @@
       missFirst = miss[0].el;
       return;
     }
+    saveNow('auto');
     $('outText').value = buildText();
     cardCanvas = renderCard();
     $('cardImg').src = cardCanvas.toDataURL('image/png');
@@ -849,13 +953,37 @@
   });
   $('saveImg').addEventListener('click', () => { downloadImg(); toast('💾 그림 파일을 저장했어요.'); });
 
-  // ---------- 시작 ----------
-  load();
-  bindInputs();
+  // ---------- 시작 (번호·이름 확인) ----------
   buildPyramid();
   paintAll();
-  updateAgeSum();
-  loadFlag();
+  $('saveBtn').addEventListener('click', () => saveNow('manual'));
+  $('logoutBtn').addEventListener('click', async () => {
+    if (dirty) await saveNow('auto');
+    location.reload();
+  });
+  $('loginNum').focus();
+  $('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const num = $('loginNum').value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+    const name = $('loginName').value.replace(/\s+/g, '');
+    if (!num) { $('loginErr').textContent = '번호를 숫자로 써 주세요.'; $('loginNum').focus(); return; }
+    if (!name) { $('loginErr').textContent = '이름을 써 주세요.'; $('loginName').focus(); return; }
+    $('loginBtn').disabled = true; $('loginErr').textContent = '';
+    $('loginBtn').textContent = '불러오는 중…';
+    student = { num, name, key: num + '_' + name };
+    const saved = await loadSaved(student.key);
+    if (saved) { Object.assign(state, saved.data); lastSaved = saved.savedAt; }
+    state.name = `${num}번 ${name}`;
+    $('name').value = state.name;
+    $('who').textContent = `👤 ${state.name}`;
+    bindInputs();
+    paintAll();
+    updateAgeSum();
+    loadFlag();
+    updateStatus();
+    $('loginBg').classList.add('hide');
+    toast(saved ? `📂 ${hhmm(saved.savedAt)}에 저장한 내용을 불러왔어요. 이어서 해요!` : `👋 ${name}, 반가워요! 5분마다 자동으로 저장돼요.`);
+  });
 })();
 </script>
 </body>
