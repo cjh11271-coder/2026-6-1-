@@ -25,6 +25,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 #stage.spin .bulb.on{animation-delay:-.15s}
 @keyframes blink{0%{fill:#fffbe0}50%{fill:#ffb300}}
 #pointer{transform-origin:250px 8px}
+#wheel .winnum{fill:#14235c}
 .win{animation:win .5s ease-in-out infinite alternate}
 @keyframes win{from{fill:#ffcb2e}to{fill:#fff27a}}
 #result{margin:0;min-height:1.2em;font-size:clamp(28px,6vmin,44px);line-height:1.2}
@@ -53,7 +54,6 @@ button:focus-visible{outline:4px solid var(--ink);outline-offset:4px}
 <script>
 {
 const COUNT = 22;       // 칸 수
-const TARGET = 16;      // 항상 멈출 번호
 const SECONDS = 7;      // 도는 시간(초)
 const TURNS = 9;        // 회전 바퀴 수
 
@@ -92,6 +92,13 @@ const beep = (freq, len, vol, delay = 0) => {
   o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
 };
 
+// 1~COUNT 중 하나를 모두 같은 확률로 뽑는다(치우침이 생기는 끝부분 값은 버리고 다시 뽑음)
+const pick = () => {
+  const buf = new Uint32Array(1), limit = 2 ** 32 - 2 ** 32 % COUNT;
+  do crypto.getRandomValues(buf); while (buf[0] >= limit);
+  return buf[0] % COUNT + 1;
+};
+
 let angle = 0;
 const show = () => { wheel.style.transform = `rotate(${angle}deg)`; };
 
@@ -100,14 +107,15 @@ start.onclick = () => {
   start.textContent = '돌아가는 중';
   result.className = '';
   result.textContent = '두구두구두구…';
-  $('seg' + TARGET).classList.remove('win');
-  $('num' + TARGET).setAttribute('fill', '#14235c');
+  wheel.querySelector('.win')?.classList.remove('win');
+  wheel.querySelector('.winnum')?.classList.remove('winnum');
   stage.classList.add('spin');
   try { audio ??= new AudioContext(); audio.resume().catch(() => {}); } catch {}
 
-  // 목표 칸 안에서 멈추는 위치만 조금씩 달라진다(칸 경계는 넘지 않음)
+  const target = pick();
+  // 뽑힌 칸 안에서 멈추는 위치만 조금씩 달라진다(칸 경계는 넘지 않음)
   const jitter = (Math.random() - .5) * SEG * .7;
-  const rest = ((-(TARGET - 1) * SEG + jitter) % 360 + 360) % 360;
+  const rest = ((-(target - 1) * SEG + jitter) % 360 + 360) % 360;
   const from = angle % 360, to = rest + 360 * TURNS;
   const t0 = performance.now();
   let last = Math.floor(from / SEG + .5), flick = 0, lastTick = 0;
@@ -125,15 +133,16 @@ start.onclick = () => {
     flick *= .82;
     if (p < 1) return requestAnimationFrame(frame);
     pointer.style.transform = '';
-    finish();
+    finish(target);
   };
   requestAnimationFrame(frame);
 };
 
-function finish() {
+function finish(target) {
   stage.classList.remove('spin');
-  $('seg' + TARGET).classList.add('win');
-  result.textContent = `${TARGET}번 당첨!`;
+  $('seg' + target).classList.add('win');
+  $('num' + target).classList.add('winnum');
+  result.textContent = `${target}번 당첨!`;
   result.className = 'pop';
   start.disabled = false;
   start.textContent = '다시 돌리기';
