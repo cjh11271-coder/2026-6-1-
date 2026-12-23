@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>번호 룰렛</title>
+<meta name="claude:search" content="1번부터 22번까지 적힌 번호 룰렛. 시작 버튼을 누르면 원판이 빠르게 돌다가 서서히 멈추고 당첨 번호와 색종이가 나온다. 노란 바탕에 빨강과 크림색 칸, 전구가 달린 파란 테두리의 놀이공원 돌림판 모양.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffcb2e,#14235c);--ray:light-dark(#ffd658,#1a2c6e);--ink:light-dark(#14235c,#fff3d6);--rim:light-dark(#1d3a9e,#2b4fc7);--red:#df2f2a;--cream:#fff3d6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;min-height:100svh;color:var(--ink);font:18px/1.4 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;
+ background:repeating-conic-gradient(from 0deg at 50% 50%,var(--ray) 0 10deg,var(--bg) 10deg 20deg)}
+main{overflow:clip;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;text-align:center}
+h1{margin:0;font-size:clamp(32px,6vmin,48px);line-height:1.05;font-weight:400}
+#stage{position:relative;width:min(92vw,calc(100svh - 250px),680px);min-width:260px;aspect-ratio:1}
+svg{display:block;width:100%;height:100%;overflow:visible}
+#wheel,#frame{position:absolute;inset:0}
+#wheel{will-change:transform}
+#wheel text{font-size:25px;text-anchor:middle;dominant-baseline:central}
+.bulb{fill:#ffb300}
+.bulb.on{fill:#fffbe0}
+#stage.spin .bulb{animation:blink .3s steps(1) infinite}
+#stage.spin .bulb.on{animation-delay:-.15s}
+@keyframes blink{0%{fill:#fffbe0}50%{fill:#ffb300}}
+#pointer{transform-origin:250px 8px}
+.win{animation:win .5s ease-in-out infinite alternate}
+@keyframes win{from{fill:#ffcb2e}to{fill:#fff27a}}
+#result{margin:0;min-height:1.2em;font-size:clamp(28px,6vmin,44px);line-height:1.2}
+#result.pop{animation:pop .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes pop{from{transform:scale(.3)}}
+button{font:inherit;font-size:26px;min-height:60px;padding:8px 44px;border:0;border-radius:99px;background:var(--red);color:#fff;cursor:pointer;box-shadow:0 6px 0 #8f1513;transition:transform .1s,box-shadow .1s}
+button:hover{background:#ec3c36}
+button:active,button:disabled{transform:translateY(5px);box-shadow:0 1px 0 #8f1513}
+button:disabled{background:#a63a36;cursor:default}
+button:focus-visible{outline:4px solid var(--ink);outline-offset:4px}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#stage.spin .bulb,.win,#result.pop{animation:none}.win{fill:#ffcb2e}}
+</style>
+</head>
+<body>
+<main>
+<h1>번호 룰렛</h1>
+<div id="stage">
+ <svg id="wheel" viewBox="0 0 500 500" role="img" aria-label="1번부터 22번까지 적힌 룰렛"></svg>
+ <svg id="frame" viewBox="0 0 500 500" aria-hidden="true"></svg>
+</div>
+<p id="result" aria-live="polite">몇 번이 나올까요?</p>
+<button id="start" type="button">룰렛 시작</button>
+</main>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<script>
+{
+const COUNT = 22;       // 칸 수
+const TARGET = 16;      // 항상 멈출 번호
+const SECONDS = 7;      // 도는 시간(초)
+const TURNS = 9;        // 회전 바퀴 수
+
+const $ = id => document.getElementById(id);
+const stage = $('stage'), wheel = $('wheel'), result = $('result'), start = $('start');
+const SEG = 360 / COUNT;
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const at = (r, deg) => {
+  const a = (deg - 90) * Math.PI / 180;
+  return `${(250 + r * Math.cos(a)).toFixed(2)} ${(250 + r * Math.sin(a)).toFixed(2)}`;
+};
+
+// 1번 칸의 가운데가 맨 위(0도), 시계 방향으로 번호가 커진다
+wheel.innerHTML = Array.from({length: COUNT}, (_, i) => {
+  const c = i * SEG, odd = i % 2;
+  return `<path id="seg${i + 1}" d="M250 250L${at(222, c - SEG / 2)}A222 222 0 0 1 ${at(222, c + SEG / 2)}Z" fill="${odd ? '#fff3d6' : '#df2f2a'}"/>
+  <text id="num${i + 1}" x="250" y="68" transform="rotate(${c} 250 250)" fill="${odd ? '#14235c' : '#fff'}">${i + 1}</text>`;
+}).join('');
+
+$('frame').innerHTML = `<circle cx="250" cy="250" r="234" fill="none" stroke="var(--rim)" stroke-width="28"/>` +
+  Array.from({length: 24}, (_, i) => {
+    const [x, y] = at(234, i * 15 + 7.5).split(' ');
+    return `<circle class="bulb${i % 2 ? ' on' : ''}" cx="${x}" cy="${y}" r="6"/>`;
+  }).join('') +
+  `<circle cx="250" cy="250" r="46" fill="var(--rim)"/><circle cx="250" cy="250" r="34" fill="#ffcb2e"/>
+  <path d="M250 226l7 16 17 2-13 11 4 17-15-9-15 9 4-17-13-11 17-2z" fill="#df2f2a"/>
+  <g id="pointer"><path d="M228 -4h44L250 46Z" fill="#ffcb2e" stroke="#14235c" stroke-width="5" stroke-linejoin="round"/></g>`;
+const pointer = $('pointer');
+
+let audio;
+const beep = (freq, len, vol, delay = 0) => {
+  if (!audio) return;
+  const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'triangle'; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+};
+
+let angle = 0;
+const show = () => { wheel.style.transform = `rotate(${angle}deg)`; };
+
+start.onclick = () => {
+  start.disabled = true;
+  start.textContent = '돌아가는 중';
+  result.className = '';
+  result.textContent = '두구두구두구…';
+  $('seg' + TARGET).classList.remove('win');
+  $('num' + TARGET).setAttribute('fill', '#14235c');
+  stage.classList.add('spin');
+  try { audio ??= new AudioContext(); audio.resume().catch(() => {}); } catch {}
+
+  // 목표 칸 안에서 멈추는 위치만 조금씩 달라진다(칸 경계는 넘지 않음)
+  const jitter = (Math.random() - .5) * SEG * .7;
+  const rest = ((-(TARGET - 1) * SEG + jitter) % 360 + 360) % 360;
+  const from = angle % 360, to = rest + 360 * TURNS;
+  const t0 = performance.now();
+  let last = Math.floor(from / SEG + .5), flick = 0, lastTick = 0;
+
+  const frame = now => {
+    const p = Math.min(1, Math.max(0, (now - t0) / (SECONDS * 1000)));
+    angle = from + (to - from) * (1 - (1 - p) ** 4);
+    show();
+    const edge = Math.floor(angle / SEG + .5);
+    if (edge !== last) {
+      last = edge; flick = 1;
+      if (now - lastTick > 45) { beep(900, .04, .12); lastTick = now; }
+    }
+    pointer.style.transform = `rotate(${flick * 16}deg)`;
+    flick *= .82;
+    if (p < 1) return requestAnimationFrame(frame);
+    pointer.style.transform = '';
+    finish();
+  };
+  requestAnimationFrame(frame);
+};
+
+function finish() {
+  stage.classList.remove('spin');
+  $('seg' + TARGET).classList.add('win');
+  result.textContent = `${TARGET}번 당첨!`;
+  result.className = 'pop';
+  start.disabled = false;
+  start.textContent = '다시 돌리기';
+  [523, 659, 784, 1047].forEach((f, i) => beep(f, .35, .2, i * .12));
+  if (!calm.matches) confetti();
+}
+
+function confetti() {
+  const c = $('confetti'), x = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const colors = ['#df2f2a', '#1d3a9e', '#fff3d6', '#ff8fb1', '#22a7c9'];
+  const bits = Array.from({length: 160}, (_, i) => ({
+    x: c.width / 2, y: c.height * .45, vx: (Math.random() - .5) * 18, vy: -Math.random() * 16 - 3,
+    s: 6 + Math.random() * 8, r: Math.random() * 6, color: colors[i % 5]
+  }));
+  const t0 = performance.now();
+  let prev = t0;
+  const draw = now => {
+    const k = Math.min(3, Math.max(0, (now - prev) / 16.7)); prev = now;
+    x.clearRect(0, 0, c.width, c.height);
+    for (const b of bits) {
+      b.vy += .32 * k; b.vx *= .99 ** k; b.x += b.vx * k; b.y += b.vy * k; b.r += .12 * k;
+      x.save(); x.translate(b.x, b.y); x.rotate(b.r); x.fillStyle = b.color;
+      x.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2 * Math.abs(Math.cos(b.r * 2)) + 1); x.restore();
+    }
+    if (now - t0 < 3500) requestAnimationFrame(draw); else x.clearRect(0, 0, c.width, c.height);
+  };
+  requestAnimationFrame(draw);
+}
+}
+</script>
+</body>
+</html>
