@@ -54,6 +54,7 @@ button:focus-visible{outline:4px solid var(--ink);outline-offset:4px}
 <script>
 {
 const COUNT = 22;       // 칸 수
+const FIXED = 5;        // 항상 멈출 번호. null로 바꾸면 무작위 추첨
 const SECONDS = 7;      // 도는 시간(초)
 const TURNS = 9;        // 회전 바퀴 수
 
@@ -112,7 +113,7 @@ start.onclick = () => {
   stage.classList.add('spin');
   try { audio ??= new AudioContext(); audio.resume().catch(() => {}); } catch {}
 
-  const target = pick();
+  const target = FIXED ?? pick();
   // 뽑힌 칸 안에서 멈추는 위치만 조금씩 달라진다(칸 경계는 넘지 않음)
   const jitter = (Math.random() - .5) * SEG * .7;
   const rest = ((-(target - 1) * SEG + jitter) % 360 + 360) % 360;
