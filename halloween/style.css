@@ -132,9 +132,9 @@ td .on{color:#23750a;font-weight:700}td .off{color:var(--hot)}
 /* 교실 뒤에서도 보이게, 전광판의 글씨와 단추는 모두 화면 크기를 따라 커진다 */
 .board h3{font-size:1.3em}.board small{font-size:.82em}.board .turnline{font-size:1.1em}.board .btn{min-height:2.7em;padding:.3em 1em;font-size:1em}.board .tag .ghost{width:2em}.board .ally{font-size:.8em}.board .order i,.board .ranks i{width:1.8em;height:1.8em}
 .bmain{display:flex;flex-direction:column;gap:1.4vh;min-height:0;overflow:auto}
-.bmain .fields{flex:1;min-height:0;gap:1vw;font-size:min(1em,2.1vh);grid-template-rows:minmax(0,1fr)}.bmain .field{min-height:0;overflow:hidden}.bmain .field .mon{flex:1;height:0;min-height:60px}.bmain .mname{font-size:1.6em}.bmain .hp{font-size:1.7em}.bmain .loots{font-size:1.05em}.bmain .fno{font-size:1.2em}
+.bmain .fields{flex:1;min-height:0;gap:1vw;font-size:clamp(12px,2.1vh,1em);grid-template-rows:minmax(0,1fr)}.bmain .field{min-height:0;overflow:hidden}.bmain .field .mon{flex:1;height:0;min-height:60px}.bmain .mname{font-size:1.6em}.bmain .hp{font-size:1.7em}.bmain .loots{font-size:1.05em}.bmain .fno{font-size:1.2em}
 .bmain .qlist{flex:1;overflow:hidden}.bmain .qm{flex:0 1 9%;width:auto;font-size:1em}.bmain .qm>img{height:6.5vh}
-.lastb{display:flex;flex-direction:column;justify-content:center;font-size:min(1.25em,2.7vh);min-height:5.5em;padding:.6em .9em}.lastb p{margin:0}.lastb .killcard{background:none;padding:0;margin:0}
+.lastb{display:flex;flex-direction:column;justify-content:center;font-size:clamp(13px,2.7vh,1.25em);min-height:5.5em;padding:.6em .9em}.lastb p{margin:0}.lastb .killcard{background:none;padding:0;margin:0}
 /* 한 번에 여러 마리가 쓰러져도 전장 카드가 눌리지 않게 옆으로 나란히 */
 .lastb .killrow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.6em}.lastb .got{display:flex;flex-wrap:wrap;align-items:center;gap:0 .5em}.lastb .gain{margin:0}
 .lastb .many{font-size:.88em}.lastb .many .killcard{display:block}.lastb .many .boom{float:left;width:2.5em;height:2.5em;margin-right:.4em}.lastb .many .fell{line-height:2.5em;white-space:nowrap}.lastb .many .got{clear:left}.lastb .many .got>span:not(.tag){display:none}.lastb .many .gain{width:100%}.lastb .boom{width:4.6em;height:4.6em}
@@ -150,9 +150,9 @@ td .on{color:#23750a;font-weight:700}td .off{color:var(--hot)}
 .grow{flex:1;display:flex;flex-direction:column;min-height:0;font-size:1.25em}.grow:has(.allies){font-size:1.4em}.grow>h3{font-size:1.7em}.grow ul{margin:.5em 0}
 .allies{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:.5em;margin-top:.4em}.allies .allyrow{margin:0;padding:.5em .8em;border-radius:12px;background:var(--lav)}
 /* 전체 화면이 아니어서 높이가 모자라도 10팀 순위가 다 보이게 */
-.board .result{display:flex;flex-direction:column;min-height:0;font-size:min(1em,2.4vh)}.board .winner{gap:1em;padding:.5em 1em}.board .winner>.ic{width:3.4em;height:3.4em}.board .winner .tag{font-size:1.25em}.board .winner p{margin:.2em 0 0}
+.board .result{display:flex;flex-direction:column;min-height:0;font-size:clamp(12px,2.4vh,1em)}.board .winner{gap:1em;padding:.5em 1em}.board .winner>.ic{width:3.4em;height:3.4em}.board .winner .tag{font-size:1.25em}.board .winner p{margin:.2em 0 0}
 .board .ranks{margin:.3em 0 0}.board .ranks li{gap:.6em;margin:0;padding:.2em .4em}.board .ranks li>b{font-size:1.2em}.board .ranks .tag .ghost{width:1.5em}
-.board .kills{grid-template-columns:repeat(3,minmax(0,1fr));gap:.4em;font-size:min(.9em,1.85vh)}.board .kills img{height:clamp(30px,5.8vh,80px);max-width:100%}
+.board .kills{grid-template-columns:repeat(3,minmax(0,1fr));gap:.4em;font-size:clamp(10px,1.85vh,.9em)}.board .kills img{height:clamp(30px,5.8vh,80px);max-width:100%}
 
 dialog{width:min(520px,calc(100vw - 28px));max-height:92dvh;padding:20px;border:3px solid var(--purple);border-radius:18px;background:var(--cream);color:var(--ink)}dialog::backdrop{background:#0b0518b8}
 #toast{position:fixed;left:50%;bottom:84px;z-index:20;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:12px;background:var(--green);color:var(--ink);font-weight:700;opacity:0;transform:translate(-50%,16px);transition:.2s;pointer-events:none}#toast.on{opacity:1;transform:translate(-50%,0)}#toast.bad{background:#ffb4a0}
