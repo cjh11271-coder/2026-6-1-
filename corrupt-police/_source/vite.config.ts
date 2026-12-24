@@ -16,10 +16,17 @@ const onlyWoff2: Plugin = {
   },
 };
 
+/** ‘학생용’을 같은 말이 닫는 따옴표 뒤에서 줄이 바뀌지 않게, 보이지 않는 이음 글자(U+2060)를 넣는다 */
+const keepParticles: Plugin = {
+  name: 'keep-particles',
+  enforce: 'pre',
+  transform: (code, id) => (/\/src\/.*\.tsx$/.test(id) ? code.replace(/’(?=[가-힣])/g, '’\u2060') : undefined),
+};
+
 export default defineConfig({
   // 저장소 안의 어느 폴더에 올려도 열리게 한다
   base: './',
-  plugins: [react(), tailwindcss(), onlyWoff2],
+  plugins: [keepParticles, react(), tailwindcss(), onlyWoff2],
   build: {
     // 글꼴 조각을 CSS 안에 넣지 않고 필요한 것만 따로 내려받게 한다
     assetsInlineLimit: 0,

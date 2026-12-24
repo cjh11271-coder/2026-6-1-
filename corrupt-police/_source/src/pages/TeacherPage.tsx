@@ -183,7 +183,7 @@ function Rooms({ onLogout }: { onLogout: () => void }) {
           {rooms.map((r) => (
             <li key={r.code} className="board-card flex flex-wrap items-center gap-x-4 gap-y-2 p-3 pl-5">
               <span className="font-sign text-[30px] tabular-nums">{r.code}</span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 basis-[190px]">
                 <b className="flex flex-wrap items-center gap-2">
                   {PHASE_NAME[r.phase]}
                   {r.round > 0 && ` · ${r.round}라운드`}
@@ -193,7 +193,7 @@ function Rooms({ onLogout }: { onLogout: () => void }) {
                   {r.players}명, {when(r.savedAt)}에 저장
                 </span>
               </span>
-              <button type="button" className="btn btn-dark" onClick={() => leaving(r.code, () => open(r.code))}>
+              <button type="button" className="btn btn-dark ml-auto" onClick={() => leaving(r.code, () => open(r.code))}>
                 <DoorOpen size={20} aria-hidden /> {running === r.code ? '돌아가기' : r.phase === 'lobby' ? '열기' : '이어서 하기'}
               </button>
               <button

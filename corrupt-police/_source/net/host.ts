@@ -31,6 +31,7 @@ export interface HostEvents {
 }
 
 interface Peer {
+  id: string;
   key: CryptoKey;
   topic: string;
   via: Via;
@@ -50,6 +51,7 @@ interface Peer {
 const MAX_PEERS = 300;
 const MAX_MESSAGE = 32 * 1024;
 const KEEP_RESULTS = 30;
+const KEEP_HANDLED = 300;
 
 export class Host {
   private topic = '';
@@ -74,10 +76,17 @@ export class Host {
     private readonly code: string,
     private readonly keys: HostKeys,
     readonly boot: number,
+    /**
+     * 기기마다 마지막으로 처리한 요청의 번호. 게임과 함께 저장해 두면,
+     * 교사용 화면을 새로 연 뒤에 같은 요청이 다시 와도 두 번 처리하지 않는다.
+     */
+    private readonly handled: Record<string, number>,
     private readonly api: HostApi,
     private readonly events: HostEvents,
     private readonly connect: MakeChannel,
-  ) {}
+  ) {
+    for (const id of Object.keys(handled).slice(0, -KEEP_HANDLED)) delete handled[id];
+  }
 
   async start(): Promise<void> {
     const [room, privateKey, sharedKey] = await Promise.all([
@@ -238,7 +247,8 @@ export class Host {
       case KIND.toHost: {
         const peer = await this.peer(headOf(data, PUB), via);
         const message = (await unseal(peer.key, data, PUB)) as ToHost;
-        this.handle(peer, message, via);
+        // 푸는 사이에 닫혔으면 이미 저장도 끝났다. 처리하지 않고 다음에 열릴 화면에 맡긴다.
+        if (!this.closed) this.handle(peer, message, via);
       }
     }
   }
@@ -254,14 +264,15 @@ export class Host {
     const name = toBase64(pub);
     const known = this.peers.get(name);
     if (known) return known;
-    const key = await pairKey(this.privateKey, pub);
+    const [key, id] = await Promise.all([pairKey(this.privateKey, pub), deviceId(pub)]);
     const peer: Peer = {
+      id,
       key,
-      topic: `${this.topic}/d/${await deviceId(pub)}`,
+      topic: `${this.topic}/d/${id}`,
       via,
       heard: 0,
       watch: false,
-      last: 0,
+      last: this.handled[id] ?? 0,
       results: new Map(),
       has: 0,
       sent: 0,
@@ -270,6 +281,7 @@ export class Host {
     if (this.peers.size >= MAX_PEERS) {
       const oldest = [...this.peers].reduce((a, b) => (a[1].heard < b[1].heard ? a : b));
       this.peers.delete(oldest[0]);
+      delete this.handled[oldest[1].id];
     }
     this.peers.set(name, peer);
     return peer;
@@ -314,7 +326,7 @@ export class Host {
     if (!result) {
       result = { i: call.i };
       if (call.i > peer.last) {
-        peer.last = call.i;
+        peer.last = this.handled[peer.id] = call.i;
         try {
           this.api.call(peer.seat, call);
         } catch (e) {

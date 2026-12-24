@@ -82,6 +82,8 @@ function OpenRoom({ table, onExit, onLogout }: { table: Table; onExit: () => voi
   const state = useSyncExternalStore(table.subscribe, table.getState);
   const { view, online } = state;
   const [picked, setPicked] = useState<string | null>(null);
+  /** 중계 서버에 하나도 이어지지 않은 지 한참 됨 */
+  const cut = useLasting(state.relays.up === 0, 6000);
   useWakeLock(true);
 
   const send = useCallback<Send>(
@@ -102,9 +104,9 @@ function OpenRoom({ table, onExit, onLogout }: { table: Table; onExit: () => voi
   const seat = student && table.seatOf(student.id);
   return (
     <div className="game">
-      <ConsoleBar state={state} send={send} onSave={() => download(table.export())} onExit={onExit} onLogout={onLogout} />
+      <ConsoleBar state={state} cut={cut} send={send} onSave={() => download(table.export())} onExit={onExit} onLogout={onLogout} />
       <div className="flex min-h-0 flex-col">
-        <Alerts state={state} send={send} onExit={onExit} />
+        <Alerts state={state} cut={cut} send={send} onExit={onExit} />
         <div className="flex min-h-0 flex-1 flex-col [&>*]:flex-1">
           {view.phase === 'lobby' && <LobbyConsole view={view} online={online} send={send} onPick={setPicked} />}
           {view.phase === 'draw' && <DrawConsole view={view} online={online} send={send} onPick={setPicked} />}
@@ -130,9 +132,8 @@ function OpenRoom({ table, onExit, onLogout }: { table: Table; onExit: () => voi
 }
 
 /** 선생님이 바로 알아야 하는 문제 */
-function Alerts({ state, send, onExit }: { state: TableState; send: Send; onExit: () => void }) {
-  const { view, relays, unsaved, clash } = state;
-  const cut = useLasting(relays.up === 0, 6000);
+function Alerts({ state, cut, send, onExit }: { state: TableState; cut: boolean; send: Send; onExit: () => void }) {
+  const { view, unsaved, clash } = state;
   const bar = 'flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-2 text-center font-bold';
   return (
     <>
@@ -176,12 +177,14 @@ function Alerts({ state, send, onExit }: { state: TableState; send: Send; onExit
 
 function ConsoleBar({
   state: { view, relays },
+  cut,
   send,
   onSave,
   onExit,
   onLogout,
 }: {
   state: TableState;
+  cut: boolean;
   send: Send;
   onSave: () => void;
   onExit: () => void;
@@ -229,9 +232,9 @@ function ConsoleBar({
           role="img"
           aria-label={linked}
           title={linked}
-          className={`grid size-9 shrink-0 place-items-center ${relays.up ? 'text-white/80' : 'text-[#ff8c94]'}`}
+          className={`grid size-9 shrink-0 place-items-center ${cut ? 'text-[#ff8c94]' : 'text-white/80'}`}
         >
-          {relays.up ? <Wifi size={20} /> : <WifiOff size={20} />}
+          {cut ? <WifiOff size={20} /> : <Wifi size={20} />}
         </span>
         <a href={tvLink(view.code)} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 font-bold hover:bg-white/15">
           <MonitorUp size={20} aria-hidden /> <span className="max-sm:sr-only">TV 화면</span>

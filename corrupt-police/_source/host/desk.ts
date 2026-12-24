@@ -129,7 +129,7 @@ export async function createNewRoom(): Promise<string> {
   let code: string;
   do code = String(1000 + Math.floor(ctx.rand() * 9000));
   while (used.has(code));
-  const saved: Saved = { app: 'corrupt-police', savedAt: ctx.now, boot: 0, keys: await newHostKeys(), room: createRoom(code, {}, ctx) };
+  const saved: Saved = { app: 'corrupt-police', savedAt: ctx.now, boot: 0, keys: await newHostKeys(), handled: {}, room: createRoom(code, {}, ctx) };
   saveRoom(saved);
   await openRoom(code, { saved });
   return code;

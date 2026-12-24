@@ -79,7 +79,7 @@ export class Table {
     absorbGap(this.room, lastAlive(saved), Date.now());
     // 다른 컴퓨터의 시계가 느리더라도 늘 커지게 한다
     saved.boot = Math.max(Date.now(), saved.boot + 1);
-    this.host = new Host(this.code, saved.keys, saved.boot, this.api(), {
+    this.host = new Host(this.code, saved.keys, saved.boot, saved.handled, this.api(), {
       onChange: () => this.publish(),
       onReplaced,
       onClash: () => this.setClash(),

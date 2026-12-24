@@ -28,6 +28,10 @@ export class Classroom {
   boot = 1;
   /** 엔진까지 간 요청 수 */
   handled = 0;
+  /** 엔진까지 간 요청마다 부른다 */
+  onHandled: () => void = () => undefined;
+  /** 기기마다 마지막으로 처리한 요청의 번호 */
+  last: Record<string, number> = {};
   replaced = 0;
   clashes = 0;
 
@@ -49,6 +53,7 @@ export class Classroom {
       this.room.code,
       this.keys,
       this.boot++,
+      this.last,
       {
         shared: () => publicView(this.room),
         own: (seat) => {
@@ -66,6 +71,7 @@ export class Classroom {
           if (!p) throw new GameError('자리가 없습니다.');
           playerAct(this.room, p.id, call.act, this.ctx);
           this.host.changed();
+          this.onHandled();
         },
         reason: (e) => (e as Error).message,
       },
@@ -75,6 +81,14 @@ export class Classroom {
     open.push(this.host);
     await this.host.start();
     return this.host;
+  }
+
+  /** 저장했다가 다시 읽은 것처럼 새로 연다 */
+  async reopen(): Promise<void> {
+    const kept = JSON.stringify([this.room, this.last]);
+    this.host.close();
+    [this.room, this.last] = JSON.parse(kept) as [Room, Record<string, number>];
+    await this.startHost();
   }
 
   device(opt: { seat?: string; watch?: boolean; code?: string } = {}): Device {

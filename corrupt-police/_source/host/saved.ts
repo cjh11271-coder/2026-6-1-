@@ -12,6 +12,8 @@ export interface Saved {
   /** 교사용 화면을 새로 열 때마다 커지는 번호 */
   boot: number;
   keys: HostKeys;
+  /** 기기마다 마지막으로 처리한 요청의 번호 */
+  handled: Record<string, number>;
   room: Room;
 }
 
@@ -119,6 +121,7 @@ export async function parseSaved(text: string): Promise<Saved> {
     saved?.app === 'corrupt-police' &&
     Number.isFinite(saved.savedAt) &&
     Number.isFinite(saved.boot) &&
+    typeof (saved.handled ?? 0) === 'object' &&
     looksLikeRoom(saved.room) &&
     (await checkKeys(saved.keys));
   if (!ok) throw new GameError('부패 경찰 저장 파일이 아니거나 파일이 손상되었습니다.');

@@ -19,6 +19,38 @@ describe('끊김과 다시 연결', () => {
     expect(c.room.players.some((p) => p.token === seat)).toBe(false);
   });
 
+  it('교사용 화면이 닫혀 있는 동안 누른 것은 다시 열리면 전해진다', async () => {
+    const c = await Classroom.open();
+    const { d, seat } = await c.student('김하나');
+    c.host.close();
+    await until('끊김', () => d.status === 'noHost');
+    const pressed = d.act({ type: 'leave' });
+    await sleep(TIMING.retry * 2);
+    await c.reopen();
+    await expect(pressed).resolves.toBeUndefined();
+    expect(c.room.players.some((p) => p.token === seat)).toBe(false);
+  });
+
+  it('처리한 뒤 답을 전하지 못하고 닫혔어도 같은 요청을 두 번 처리하지 않는다', async () => {
+    const c = await Classroom.open();
+    const { d } = await c.student('김하나');
+    const { d: other } = await c.student('이둘');
+    const before = c.handled;
+    c.onHandled = () => c.net.power(false);
+    const pressed = d.act({ type: 'leave' });
+    await until('처리됨', () => c.handled === before + 1);
+    c.onHandled = () => undefined;
+    const reopened = c.reopen();
+    c.net.power(true);
+    await reopened;
+    await expect(pressed).resolves.toBeUndefined();
+    expect(c.handled).toBe(before + 1);
+    expect(c.room.players.map((p) => p.name)).toEqual(['이둘']);
+    // 다른 기기의 새 요청은 그대로 처리된다
+    await other.act({ type: 'leave' });
+    expect(c.room.players).toEqual([]);
+  });
+
   it('방을 지우면 닫혔다고 안내한다', async () => {
     const c = await Classroom.open();
     const { d } = await c.student('김하나');

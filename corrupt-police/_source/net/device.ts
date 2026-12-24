@@ -247,19 +247,11 @@ export class Device {
 
   /** 교사용 화면이 처음이거나 새로 열렸을 때 */
   private reboot(boot: number): void {
-    const first = !this.boot;
     this.boot = boot;
     this.bestTrip = Infinity;
     this.shared = new Incoming();
     this.own = new Incoming();
-    if (!first) {
-      // 이미 처리된 요청일 수 있으므로, 다시 보내도 안전한 입장 말고는 거둔다
-      for (const [i, w] of this.calls) {
-        if ('join' in w.call) continue;
-        this.calls.delete(i);
-        w.reject(new Error('선생님 화면이 새로 열렸습니다. 화면을 보고 필요하면 다시 눌러 주세요.'));
-      }
-    }
+    // 아직 답을 받지 못한 요청도 함께 다시 간다. 이미 처리된 것은 선생님 화면이 걸러 낸다.
     void this.report(true);
   }
 

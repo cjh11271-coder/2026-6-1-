@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 async function newSaved(code = '1234'): Promise<Saved> {
-  return { app: 'corrupt-police', savedAt: Date.now(), boot: 0, keys: await newHostKeys(), room: createRoom(code, {}, newCtx()) };
+  return { app: 'corrupt-police', savedAt: Date.now(), boot: 0, keys: await newHostKeys(), handled: {}, room: createRoom(code, {}, newCtx()) };
 }
 function openTable(saved: Saved, net = new FakeNet(), onReplaced: () => void = () => undefined): Table {
   const t = new Table(saved, net.connect, onReplaced);
@@ -110,6 +110,20 @@ describe('저장과 이어하기', () => {
     expect(d.view).toEqual(plain(playerView(saved.room, p)));
   });
 
+  it('답을 전하지 못하고 닫혔어도, 어디까지 처리했는지 저장되어 있어 같은 요청을 두 번 처리하지 않는다', async () => {
+    const net = new FakeNet();
+    const first = openTable(await newSaved(), net);
+    const d = device(net);
+    await d.join('김하나');
+    first.subscribe(() => first.getState().view.players.length === 0 && net.power(false));
+    const pressed = d.act({ type: 'leave' });
+    await until('처리됨', () => first.getState().view.players.length === 0);
+    first.close();
+    net.power(true);
+    openTable(loadRoom('1234')!, net);
+    await expect(pressed).resolves.toBeUndefined();
+  });
+
   it('바뀌고 나서 곧바로 저장한다', async () => {
     const t = openTable(await newSaved());
     t.act({ type: 'addBots', count: 3 });
@@ -156,7 +170,7 @@ describe('저장과 이어하기', () => {
     const keys = await newHostKeys();
     const day = 24 * 60 * 60 * 1000;
     for (let i = 0; i < 12; i++) {
-      saveRoom({ app: 'corrupt-police', savedAt: Date.now() - i * day, boot: 0, keys, room: createRoom(String(1000 + i), {}, newCtx()) });
+      saveRoom({ app: 'corrupt-police', savedAt: Date.now() - i * day, boot: 0, keys, handled: {}, room: createRoom(String(1000 + i), {}, newCtx()) });
     }
     expect(listRooms().map((r) => r.code)).toEqual(['1000', '1001', '1002', '1003', '1004', '1005', '1006']);
     expect(loadRoom('1007')).toBeNull();
@@ -235,6 +249,7 @@ describe('저장 파일', () => {
     const nowhere = { station: '없는역' as never, takenBy: null, round: null, lost: false };
     await expect(broken((s) => (s.room.pieces = [nowhere]))).rejects.toThrow('손상');
     await expect(broken((s) => (s.room.code = '../1'))).rejects.toThrow('손상');
+    await expect(broken((s) => (s.handled = null as never))).rejects.toThrow('손상');
     await expect(broken((s) => (s.keys.shared = 'x'))).rejects.toThrow('손상');
     await expect(broken((s) => (s.keys.priv.d = undefined))).rejects.toThrow('손상');
   });
