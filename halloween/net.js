@@ -9,6 +9,7 @@
     'wss://mqtt.eclipseprojects.io:443/mqtt',
     'wss://broker.emqx.io:8084/mqtt',
     'wss://broker.hivemq.com:8884/mqtt',
+    'wss://test.mosquitto.org:8081/mqtt',
   ];
   const q = new URLSearchParams(location.search);
   // 개발용: 내 컴퓨터에서 띄운 중계 서버로 시험하기 (?relay=ws://localhost:9001,ws://localhost:9002)
