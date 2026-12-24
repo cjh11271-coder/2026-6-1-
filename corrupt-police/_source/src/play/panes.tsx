@@ -5,7 +5,7 @@ import { neighborsOf, STATION_IDS, type StationId } from '../../shared/board.ts'
 import { silentFrom, teamName } from '../../shared/rules.ts';
 import type { PlayerAction, PlayerView, PublicPlayer, PublicView } from '../../shared/types.ts';
 import { josa, nameOf } from '../lib/derive.ts';
-import { usePress } from '../lib/hooks.ts';
+import { useBusy, usePress } from '../lib/hooks.ts';
 import { Confirm, TeamChip } from '../ui/kit.tsx';
 import { overText } from '../ui/records.tsx';
 import { StationOptions, StationSearch } from '../ui/StationOptions.tsx';
@@ -73,6 +73,7 @@ export function PlacePane({
   send: Send;
 }) {
   const { me } = view;
+  const [busy, wait] = useBusy();
   const thief = me.role === 'thief';
   const mates = thief
     ? view.thief!.thieves.map((t) => ({ id: t.id, name: nameOf(view, t.id), done: t.done, pos: t.pos }))
@@ -99,7 +100,7 @@ export function PlacePane({
       </Heading>
 
       {me.done ? (
-        <button type="button" className="btn btn-line w-full" onClick={() => void send({ type: 'unconfirmPlace' })}>
+        <button type="button" className="btn btn-line w-full" disabled={busy} onClick={() => void wait(send({ type: 'unconfirmPlace' }))}>
           <RotateCcw size={19} aria-hidden /> 다시 고르기
         </button>
       ) : (
@@ -107,14 +108,14 @@ export function PlacePane({
           <StationSearch onPick={onPick} />
           <Pinned>
             <div className="flex gap-2">
-              <button type="button" className="btn btn-line" onClick={random}>
+              <button type="button" className="btn btn-line" disabled={busy} onClick={random}>
                 <Dices size={20} aria-hidden /> 무작위
               </button>
               <button
                 type="button"
                 className="btn btn-go flex-1"
-                disabled={!picked || picked !== me.pos}
-                onClick={() => void send({ type: 'confirmPlace' })}
+                disabled={!picked || busy}
+                onClick={() => void wait(send({ type: 'confirmPlace' }))}
               >
                 {picked ? `${josa(picked, '으로', '로')} 확정` : '역을 먼저 고르세요'}
               </button>
@@ -185,13 +186,7 @@ export function MovePane({
   const tip = path[path.length - 1] ?? here;
   const loot = new Set(thief.pieces.filter((p) => !p.taken).map((p) => p.station));
   const gain = new Set(path.filter((s) => loot.has(s))).size;
-  const [busy, setBusy] = useState(false);
-
-  const go = async () => {
-    setBusy(true);
-    await send({ type: 'move', path: [...path] });
-    setBusy(false);
-  };
+  const [busy, wait] = useBusy();
 
   if (me.done) {
     return (
@@ -232,7 +227,12 @@ export function MovePane({
       )}
 
       <Pinned>
-        <button type="button" className="btn btn-go h-14 w-full text-[19px]" disabled={busy} onClick={go}>
+        <button
+          type="button"
+          className="btn btn-go h-14 w-full text-[19px]"
+          disabled={busy}
+          onClick={() => void wait(send({ type: 'move', path: [...path] }))}
+        >
           {path.length === 0
             ? `움직이지 않고 ${here}에 있기`
             : `${josa(tip, '으로', '로')} 이동${gain ? ` (피스 +${gain})` : ''}`}
@@ -273,15 +273,10 @@ export function CopPane({
   send: Send;
 }) {
   const { me } = view;
-  const [busy, setBusy] = useState(false);
+  const [busy, wait] = useBusy();
   const [ending, setEnding] = useState(false);
   const moving = target !== me.pos;
-
-  const act = async (action: 'investigate' | 'arrest') => {
-    setBusy(true);
-    await send({ type: 'act', action, station: target });
-    setBusy(false);
-  };
+  const act = (action: 'investigate' | 'arrest') => wait(send({ type: 'act', action, station: target }));
 
   return (
     <div className="space-y-4">
@@ -310,7 +305,7 @@ export function CopPane({
         남은 행동 하지 않고 끝내기
       </button>
       {ending && (
-        <Confirm title="행동 끝내기" yes="끝내기" onClose={() => setEnding(false)} onYes={() => void send({ type: 'endTurn' })}>
+        <Confirm title="행동 끝내기" yes="끝내기" onClose={() => setEnding(false)} onYes={() => void wait(send({ type: 'endTurn' }))}>
           이번 라운드에 남은 행동 {me.actionsLeft}번을 하지 않고 끝냅니다. 되돌릴 수 없습니다.
         </Confirm>
       )}
@@ -323,17 +318,13 @@ export function ReportPane({ view, send }: { view: PlayerView; send: Send }) {
   const inv = view.me.investigations.find((x) => x.id === view.me.pendingId)!;
   const [pressed, bind] = usePress();
   const [looked, setLooked] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, wait] = useBusy();
 
   useEffect(() => {
     if (pressed) setLooked(true);
   }, [pressed]);
 
-  const answer = async (a: PlayerAction) => {
-    setBusy(true);
-    await send(a);
-    setBusy(false);
-  };
+  const answer = (a: PlayerAction) => wait(send(a));
 
   const result = (
     <button
@@ -542,6 +533,14 @@ export function RoundEndPane({ view }: { view: PlayerView }) {
 
 export function VotePane({ view, send }: { view: PlayerView; send: Send }) {
   const { me } = view;
+  /** 눌렀지만 아직 선생님 화면에 전해지지 않은 것 */
+  const [pressed, setPressed] = useState<string | null>(null);
+  const choice = pressed ?? me.vote;
+  const vote = async (target: string) => {
+    setPressed(target);
+    await send({ type: 'vote', target });
+    setPressed(null);
+  };
   const over = <p className="rounded-lg bg-ink px-4 py-3 font-bold text-white">{overText(view, view.over!.reason)}</p>;
   const mine = view.votes.find((v) => v.team === me.team);
 
@@ -580,10 +579,11 @@ export function VotePane({ view, send }: { view: PlayerView; send: Send }) {
             <button
               key={id}
               type="button"
-              aria-pressed={me.vote === id}
-              onClick={() => void send({ type: 'vote', target: id })}
+              aria-pressed={choice === id}
+              disabled={pressed !== null}
+              onClick={() => void vote(id)}
               className={`flex min-h-14 items-center gap-3 rounded-lg border-2 px-4 text-left text-[18px] font-bold ${
-                me.vote === id ? 'border-ink bg-exit' : 'border-edge bg-white hover:border-ink/50'
+                choice === id ? 'border-ink bg-exit' : 'border-edge bg-white hover:border-ink/50'
               }`}
             >
               {id === 'none' ? '없음 (우리 팀에는 부패 경찰이 없다)' : nameOf(view, id)}

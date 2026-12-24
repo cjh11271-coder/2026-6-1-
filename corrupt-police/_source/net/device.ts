@@ -338,13 +338,14 @@ export class Device {
   /** 지금 상태를 정하고, 바뀌었으면 화면에 알린다 */
   private updateStatus(): void {
     const now = Date.now();
+    const alone = !this.channel?.relaysUp;
     let next: LinkStatus;
     if (this.outdated) next = 'outdated';
     else if (this.denied) next = 'denied';
     else if (this.ended) next = 'closed';
-    else if (now - this.heardAt < TIMING.lost) next = 'ok';
+    else if (now - this.heardAt < (alone ? TIMING.lost / 2 : TIMING.lost)) next = 'ok';
     else if (!this.heardAt && now - this.startedAt < TIMING.lost * 0.6) next = 'connecting';
-    else next = this.channel?.relaysUp ? 'noHost' : 'noRelay';
+    else next = alone ? 'noRelay' : 'noHost';
     if (next === this.status) return;
     this.status = next;
     this.opt.onChange();

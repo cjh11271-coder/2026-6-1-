@@ -1,4 +1,4 @@
-/** 서버에서 받은 내용으로 화면에 필요한 것을 계산하는 함수들 */
+/** 선생님 화면에서 받은 내용으로 화면에 필요한 것을 계산하는 함수들 */
 import type { StationId } from '../../shared/board.ts';
 import { teamName } from '../../shared/rules.ts';
 import type { FeedItem, PublicPlayer, PublicView, TeamId, TeamReport } from '../../shared/types.ts';

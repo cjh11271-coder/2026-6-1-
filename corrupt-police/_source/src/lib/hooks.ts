@@ -12,6 +12,34 @@ export function useNow(active: boolean, everyMs = 250): number {
   return now;
 }
 
+/** ms 넘게 계속될 때만 true. 잠깐 그런 것은 알리지 않으려고 쓴다. */
+export function useLasting(on: boolean, ms: number): boolean {
+  const [lasting, setLasting] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    const t = setTimeout(() => setLasting(true), ms);
+    return () => {
+      clearTimeout(t);
+      setLasting(false);
+    };
+  }, [on, ms]);
+  return on && lasting;
+}
+
+/** 답이 올 때까지 단추를 잠가 두 번 눌리지 않게 한다 */
+export function useBusy(): [boolean, (work: Promise<unknown>) => Promise<void>] {
+  const [busy, setBusy] = useState(false);
+  const run = async (work: Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await work;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return [busy, run];
+}
+
 /** 게임 중에 화면이 꺼지지 않게 한다 (지원하는 기기에서만) */
 export function useWakeLock(active: boolean): void {
   useEffect(() => {

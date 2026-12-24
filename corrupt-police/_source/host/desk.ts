@@ -7,7 +7,7 @@
 import { createRoom } from '../game/game.ts';
 import { newHostKeys } from '../net/crypto.ts';
 import { connect } from '../net/relays.ts';
-import { listRooms, loadRoom, removeRoom, saveRoom, type Saved } from './saved.ts';
+import { listRooms as listSaved, loadRoom, removeRoom, saveRoom, type RoomInfo, type Saved } from './saved.ts';
 import { newCtx, Table } from './table.ts';
 
 export type DeskState =
@@ -47,6 +47,12 @@ const table = (): Table | null => (state.kind === 'open' ? state.table : null);
 /** 지금 이 탭에서 진행 중인 방 */
 export const currentCode = (): string | null => table()?.code ?? null;
 export const isBusy = (): boolean => table()?.busy ?? false;
+
+/** 이 브라우저에 저장된 방 목록. 진행 중인 방은 지금 내용으로 보여 준다. */
+export function listRooms(): RoomInfo[] {
+  table()?.save();
+  return listSaved();
+}
 
 // ───── 자물쇠 ─────
 

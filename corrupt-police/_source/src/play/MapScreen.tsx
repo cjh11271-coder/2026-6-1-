@@ -36,7 +36,7 @@ export function MapScreen({ view, send }: { view: PlayerView; send: (a: PlayerAc
   const acting =
     phase === 'cops' && !isThief && view.activeTeams.includes(me.team!) && me.actionsLeft > 0 && !pending;
 
-  // 말 배치: 서버가 받기 전에도 고른 역을 바로 보여 준다
+  // 말 배치: 선생님 화면에 전해지기 전에도 고른 역을 바로 보여 준다
   const [picked, setPicked] = usePhaseState<StationId | null>(phaseKey, me.pos);
   // 도둑 이동: 고른 길
   const myDraft = view.thief?.thieves.find((t) => t.id === me.id)?.draft;

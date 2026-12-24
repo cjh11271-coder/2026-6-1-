@@ -1,10 +1,12 @@
 import { PauseCircle, WifiOff } from 'lucide-react';
-import { useState } from 'react';
-import { ORIGINAL_SETTINGS } from '../../shared/rules.ts';
-import type { PlayerAction, PlayerView } from '../../shared/types.ts';
-import { useWakeLock } from '../lib/hooks.ts';
-import { useLive } from '../lib/live.ts';
-import { clearSeat, loadSeat, type Seat } from '../lib/seat.ts';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { LinkStatus } from '../../net/device.ts';
+import type { PlayerView } from '../../shared/types.ts';
+import { useDevice, type Link } from '../lib/device.ts';
+import { useLasting, useWakeLock } from '../lib/hooks.ts';
+import { go, playLink, type Route } from '../lib/route.ts';
+import { clearSeat, loadSeat, saveSeat, type Seat } from '../lib/seat.ts';
+import { BROKEN, BROKEN_MS } from '../play/broken.ts';
 import { JoinForm } from '../play/JoinForm.tsx';
 import { MapScreen } from '../play/MapScreen.tsx';
 import { ResultScreen } from '../play/ResultScreen.tsx';
@@ -13,25 +15,58 @@ import { TopBar } from '../play/TopBar.tsx';
 import { CenterPage, Spinner, TeamChip } from '../ui/kit.tsx';
 import { RulesBody, RulesDialog } from '../ui/Rules.tsx';
 
-export function PlayPage() {
-  const [seat, setSeat] = useState<Seat | null>(loadSeat);
-  if (!seat) return <JoinForm onJoin={setSeat} />;
+export function PlayPage({ route }: { route: Route }) {
+  const [seat, setSeat] = useState<Seat | null>(() => loadSeat(route));
+  const [code, setCode] = useState(seat?.code ?? route.room);
+  const link = useDevice<PlayerView>(code, { seat: seat?.token });
+
+  // 입장한 뒤에는 주소에 남은 방 번호나 자리를 지운다
+  useEffect(() => {
+    if (seat && (route.room || route.seat)) go(playLink(), { replace: true });
+  }, [seat, route]);
+
+  if (!seat) {
+    return (
+      <JoinForm
+        code={code}
+        onCode={setCode}
+        status={link.status}
+        onJoin={async (name) => setSeat(saveSeat(code, await link.join(name)))}
+      />
+    );
+  }
   return (
     <Game
-      key={seat.token}
-      seat={seat}
-      onLeave={() => {
+      link={link}
+      code={seat.code}
+      onLeave={(keepRoom) => {
         clearSeat();
-        history.replaceState(null, '', `/play?code=${seat.code}`);
+        link.forget();
+        if (!keepRoom) setCode('');
         setSeat(null);
       }}
     />
   );
 }
 
-function Game({ seat, onLeave }: { seat: Seat; onLeave: () => void }) {
-  const { view, status, offset, send } = useLive<PlayerView, PlayerAction>('/play', seat.token);
+/** 아직 게임 화면을 받지 못했을 때 */
+const EMPTY: Record<LinkStatus, (code: string) => { title: string; text: string } | null> = {
+  connecting: () => null,
+  ok: () => null,
+  denied: () => null,
+  noHost: (code) => ({
+    title: `${code}번 방과 연결되지 않습니다`,
+    text: '선생님 화면이 열려 있지 않거나 끝난 게임입니다. 선생님이 방을 다시 열면 저절로 이어집니다.',
+  }),
+  noRelay: () => ({ title: '인터넷에 연결되지 않았습니다', text: '와이파이를 확인하세요. 인터넷이 되면 저절로 이어집니다.' }),
+  closed: (code) => ({ title: `${code}번 방이 닫혔습니다`, text: '선생님이 방을 지웠습니다.' }),
+  outdated: () => ({ title: '화면이 예전 것입니다', text: '아래 단추를 눌러 새로 고치면 하던 게임이 이어집니다.' }),
+};
+
+function Game({ link, code, onLeave }: { link: Link<PlayerView>; code: string; onLeave: (keepRoom: boolean) => void }) {
+  const { view, status, offset, slow, send } = link;
   const [rules, setRules] = useState(false);
+  const broken = useLasting(status in BROKEN, BROKEN_MS);
   useWakeLock(status === 'ok');
 
   if (status === 'denied') {
@@ -40,7 +75,7 @@ function Game({ seat, onLeave }: { seat: Seat; onLeave: () => void }) {
         <div className="board-card p-7 text-center">
           <h1 className="font-sign text-[28px] leading-tight">접속이 끊겼습니다</h1>
           <p className="mt-3 text-[17px] leading-relaxed">다른 기기에서 같은 이름으로 들어왔거나, 선생님이 대기 명단에서 뺐습니다.</p>
-          <button type="button" className="btn btn-go mt-6 w-full" onClick={onLeave}>
+          <button type="button" className="btn btn-go mt-6 w-full" onClick={() => onLeave(true)}>
             다시 입장하기
           </button>
         </div>
@@ -49,20 +84,24 @@ function Game({ seat, onLeave }: { seat: Seat; onLeave: () => void }) {
   }
 
   if (!view) {
+    const problem = EMPTY[status](code);
     return (
       <CenterPage>
         <div className="board-card p-7 text-center">
-          {status === 'noRoom' ? (
-            <>
-              <h1 className="font-sign text-[28px] leading-tight">{seat.code}번 방이 없습니다</h1>
-              <p className="mt-3 text-[17px] leading-relaxed">
-                끝난 게임이거나 방이 닫혔습니다. 선생님이 게임을 되살리면 저절로 다시 연결됩니다.
-              </p>
-            </>
+          {problem ? (
+            <div role="status">
+              <h1 className="font-sign text-[28px] leading-tight">{problem.title}</h1>
+              <p className="mt-3 text-[17px] leading-relaxed">{problem.text}</p>
+            </div>
           ) : (
-            <Spinner label={status === 'offline' ? '서버를 깨우고 있습니다. 1분쯤 걸릴 수 있습니다.' : '게임을 불러오고 있습니다.'} />
+            <Spinner label={`${code}번 방에 연결하고 있습니다.`} />
           )}
-          <button type="button" className="btn btn-line mt-5 w-full" onClick={onLeave}>
+          {status === 'outdated' && (
+            <button type="button" className="btn btn-go mt-5 w-full" onClick={() => location.reload()}>
+              새로 고침
+            </button>
+          )}
+          <button type="button" className="btn btn-line mt-5 w-full" onClick={() => onLeave(false)}>
             다른 방에 입장하기
           </button>
         </div>
@@ -89,19 +128,26 @@ function Game({ seat, onLeave }: { seat: Seat; onLeave: () => void }) {
         onRules={() => setRules(true)}
       />
       <div className="relative flex min-h-0 flex-col">
-        {status !== 'ok' && (
-          <p role="alert" className="flex items-center justify-center gap-2 bg-alert px-4 py-2 text-center font-bold text-white">
-            <WifiOff size={20} className="shrink-0" aria-hidden />
-            {status === 'noRoom'
-              ? '방이 닫혔습니다. 선생님이 게임을 되살리면 저절로 이어집니다.'
-              : '연결이 끊겼습니다. 저절로 다시 연결하고 있습니다.'}
+        {broken && (
+          <Banner>
+            <WifiOff size={20} className="shrink-0" aria-hidden /> {BROKEN[status]}
+            {status === 'outdated' && (
+              <button type="button" className="underline underline-offset-4" onClick={() => location.reload()}>
+                새로 고침
+              </button>
+            )}
+          </Banner>
+        )}
+        {slow && status === 'ok' && (
+          <p role="status" className="pop-in pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2 rounded-full bg-ink/90 px-4 py-1.5 text-[15px] font-bold whitespace-nowrap text-white">
+            선생님 화면에 전하고 있습니다
           </p>
         )}
         {phase === 'lobby' && (
           <Lobby
             view={view}
             onLeave={async () => {
-              if (await send({ type: 'leave' })) onLeave();
+              if (await send({ type: 'leave' })) onLeave(true);
             }}
           />
         )}
@@ -122,10 +168,16 @@ function Game({ seat, onLeave }: { seat: Seat; onLeave: () => void }) {
           </div>
         )}
       </div>
-      {rules && <RulesDialog settings={view.settings ?? ORIGINAL_SETTINGS} onClose={() => setRules(false)} />}
+      {rules && <RulesDialog settings={view.settings} onClose={() => setRules(false)} />}
     </div>
   );
 }
+
+const Banner = ({ children }: { children: ReactNode }) => (
+  <p role="alert" className="flex items-center justify-center gap-2 bg-alert px-4 py-2 text-center font-bold text-white">
+    {children}
+  </p>
+);
 
 function Lobby({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
   return (

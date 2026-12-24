@@ -2,7 +2,6 @@ import { Check, ExternalLink, KeyRound, Pencil, SkipForward, Trash2 } from 'luci
 import { useState, type FormEvent } from 'react';
 import { NAME_MAX } from '../../shared/rules.ts';
 import type { PublicPlayer, TeacherAction, TeacherView } from '../../shared/types.ts';
-import { api, messageOf } from '../lib/api.ts';
 import { ActionsLeft } from '../play/panes.tsx';
 import { Modal, TeamChip } from '../ui/kit.tsx';
 import { useToast } from '../ui/toast.tsx';
@@ -26,14 +25,15 @@ export function StudentDialog({
   view,
   player: p,
   online,
-  token,
+  screen,
   send,
   onClose,
 }: {
   view: TeacherView;
   player: PublicPlayer;
   online: boolean;
-  token: string;
+  /** 이 학생의 화면을 여는 주소 */
+  screen: string;
   send: Send;
   onClose: () => void;
 }) {
@@ -45,18 +45,6 @@ export function StudentDialog({
   const rename = async (e: FormEvent) => {
     e.preventDefault();
     if (await send({ type: 'rename', id: p.id, name })) toast('이름을 바꿨습니다.');
-  };
-  const openScreen = async () => {
-    // 누른 순간에 창을 열어 두어야 팝업 차단에 걸리지 않는다
-    const w = window.open('about:blank', '_blank');
-    try {
-      const { token: seat } = await api<{ token: string }>(`/teacher/rooms/${view.code}/seat`, { token, body: { id: p.id } });
-      if (w) w.location.href = `/play#seat=${seat}`;
-      else toast('새 창이 막혀 있습니다. 브라우저에서 팝업을 허용해 주세요.', 'bad');
-    } catch (e) {
-      w?.close();
-      toast(messageOf(e), 'bad');
-    }
   };
 
   return (
@@ -80,9 +68,9 @@ export function StudentDialog({
             <SkipForward size={20} aria-hidden /> 이 학생 차례 넘기기
           </button>
         )}
-        <button type="button" className="btn btn-line w-full justify-start" onClick={() => void openScreen()}>
+        <a href={screen} target="_blank" rel="noreferrer" className="btn btn-line w-full justify-start">
           <ExternalLink size={20} aria-hidden /> 새 창에서 이 학생 화면 열기
-        </button>
+        </a>
         {p.isThief && !p.arrested && (
           <p className="-mt-1 text-[15px] leading-snug text-soft">
             도둑의 화면에는 피스의 위치가 나옵니다. 지금 화면이 TV에 나가고 있으면 열지 마세요.

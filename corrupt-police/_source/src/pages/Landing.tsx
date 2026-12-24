@@ -2,6 +2,7 @@ import { BookOpen } from 'lucide-react';
 import { useState } from 'react';
 import { ORIGINAL_SETTINGS } from '../../shared/rules.ts';
 import { Board, type Token } from '../board/Board.tsx';
+import { playLink, teacherLink } from '../lib/route.ts';
 import { RulesDialog } from '../ui/Rules.tsx';
 
 /** 첫 화면 그림에 놓는 말 */
@@ -55,10 +56,10 @@ export function Landing() {
             지하철 노선도 위에서 도둑을 쫓는 추리 게임. 그런데 우리 팀 경찰 중에 도둑과 한패가 있을지도 모릅니다.
           </p>
           <nav className="mt-6 flex flex-col gap-3" aria-label="들어가기">
-            <Exit number={1} href="/play" title="학생용">
+            <Exit number={1} href={playLink()} title="학생용">
               방 번호와 이름으로 입장
             </Exit>
-            <Exit number={2} href="/teacher" title="교사용 (관리자)">
+            <Exit number={2} href={teacherLink()} title="교사용 (관리자)">
               방 만들기, 게임 진행
             </Exit>
           </nav>

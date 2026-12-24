@@ -955,8 +955,8 @@ export function teacherAct(r: Room, a: TeacherAction, ctx: Ctx): void {
   touch(r, ctx);
 }
 
-/** 네트워크로 오는 동안의 지연을 감안한 여유 */
-const GRACE_MS = 700;
+/** 시간이 다 되는 순간 누른 것이 중계 서버를 거쳐 도착할 때까지 기다려 주는 여유 */
+const GRACE_MS = 1500;
 
 /** 시간이 다 된 단계를 마감한다. 바뀐 것이 있으면 true */
 export function tick(r: Room, ctx: Ctx): boolean {

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "relay": "node scripts/relay.mjs",
     "build": "vite build && node scripts/publish.mjs",
     "lint": "tsc --noEmit",
     "test": "vitest run",

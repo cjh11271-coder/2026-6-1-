@@ -1,19 +1,21 @@
 /** 교실 TV에 띄우는 공개 화면. 모두에게 공개된 내용만 나온다. */
 import { Check, Maximize, MonitorUp, PauseCircle, WifiOff } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import type { LinkStatus } from '../../net/device.ts';
 import { composition, silentFrom, teamName, TEAMS } from '../../shared/rules.ts';
 import type { PublicPlayer, PublicView, TeamId } from '../../shared/types.ts';
 import { Board } from '../board/Board.tsx';
-import { joinUrl, plainSite, useSite } from '../lib/address.ts';
+import { useDevice } from '../lib/device.ts';
 import { clueMarks, copTokens, failedArrests, josa, membersOf, phaseTitle } from '../lib/derive.ts';
-import { useWakeLock } from '../lib/hooks.ts';
-import { useLive } from '../lib/live.ts';
-import { codeFromUrl } from '../lib/seat.ts';
+import { useLasting, useWakeLock } from '../lib/hooks.ts';
+import { digits, go, joinUrl, tvLink, type Route } from '../lib/route.ts';
+import { BROKEN, BROKEN_MS } from '../play/broken.ts';
 import { ActionsLeft, TurnOrder } from '../play/panes.tsx';
 import { CenterPage, Spinner, TeamChip, teamBg, Timer } from '../ui/kit.tsx';
 import { Qr } from '../ui/Qr.tsx';
 import { ArrestSplash, FeedFlash, feedLine, overText, SilenceTape, ThiefSplash } from '../ui/records.tsx';
 import { PieceSummary, Replay, ScoreList, VerdictCard } from '../ui/Result.tsx';
+import { SiteAddress } from '../ui/SiteAddress.tsx';
 
 /** 1rem 이 화면 크기에 맞춰 커진다 (index.css 의 html.tv). 그림의 글자 크기를 맞추려고 값을 읽는다. */
 function useRem(): number {
@@ -32,30 +34,10 @@ function useRem(): number {
   return rem;
 }
 
-export function TvPage() {
-  const [code, setCode] = useState(codeFromUrl);
+export function TvPage({ route: { room } }: { route: Route }) {
   const rem = useRem();
-  if (code.length !== 4) {
-    return (
-      <CodeForm
-        onCode={(next) => {
-          history.replaceState(null, '', `/tv?code=${next}`);
-          setCode(next);
-        }}
-      />
-    );
-  }
-  return (
-    <Tv
-      key={code}
-      code={code}
-      rem={rem}
-      onLeave={() => {
-        history.replaceState(null, '', '/tv');
-        setCode('');
-      }}
-    />
-  );
+  if (room.length !== 4) return <CodeForm onCode={(code) => go(tvLink(code), { replace: true })} />;
+  return <Tv key={room} code={room} rem={rem} onLeave={() => go(tvLink(), { replace: true })} />;
 }
 
 function CodeForm({ onCode }: { onCode: (code: string) => void }) {
@@ -79,7 +61,7 @@ function CodeForm({ onCode }: { onCode: (code: string) => void }) {
             autoFocus
             maxLength={4}
             value={text}
-            onChange={(e) => setText(e.target.value.replace(/\D/g, ''))}
+            onChange={(e) => setText(digits(e.target.value))}
           />
         </label>
         <button type="submit" className="btn btn-go h-14 w-full text-[19px]" disabled={text.length !== 4}>
@@ -90,18 +72,29 @@ function CodeForm({ onCode }: { onCode: (code: string) => void }) {
   );
 }
 
+const EMPTY: Partial<Record<LinkStatus, string>> = {
+  noHost: '선생님 화면이 답하지 않습니다. 방 번호가 맞는지, 교사용 화면이 열려 있는지 확인하세요.',
+  noRelay: '인터넷에 연결되지 않았습니다. 인터넷이 되면 저절로 이어집니다.',
+  closed: '방이 닫혔습니다.',
+  outdated: '화면이 예전 것입니다. 새로 고쳐 주세요.',
+};
+
 function Tv({ code, rem, onLeave }: { code: string; rem: number; onLeave: () => void }) {
-  const { view, status, offset } = useLive<PublicView>(`/tv/${code}`);
+  const { view, status, offset } = useDevice<PublicView>(code, { watch: true });
+  const broken = useLasting(status in BROKEN, BROKEN_MS);
   useWakeLock(status === 'ok');
 
   if (!view) {
     return (
       <CenterPage>
         <div className="board-card p-7 text-center">
-          {status === 'noRoom' ? (
-            <h1 className="font-sign text-[28px] leading-tight">{code}번 방이 없습니다</h1>
+          {EMPTY[status] ? (
+            <div role="status">
+              <h1 className="font-sign text-[28px] leading-tight">{code}번 방</h1>
+              <p className="mt-3 text-[17px] leading-relaxed">{EMPTY[status]}</p>
+            </div>
           ) : (
-            <Spinner label={status === 'offline' ? '서버를 깨우고 있습니다. 1분쯤 걸릴 수 있습니다.' : '방을 불러오고 있습니다.'} />
+            <Spinner label={`${code}번 방에 연결하고 있습니다.`} />
           )}
           <button type="button" className="btn btn-line mt-5 w-full" onClick={onLeave}>
             다른 방 번호 넣기
@@ -116,9 +109,9 @@ function Tv({ code, rem, onLeave }: { code: string; rem: number; onLeave: () => 
     <div className="flex h-dvh flex-col overflow-hidden text-[1.15rem]">
       <TvBar view={view} offset={offset} />
       <SilenceTape view={view} className="text-[1.5rem]" />
-      {status !== 'ok' && (
+      {broken && (
         <p role="alert" className="flex shrink-0 items-center justify-center gap-2 bg-alert py-1 font-bold text-white">
-          <WifiOff aria-hidden /> {status === 'noRoom' ? '방이 닫혔습니다. 선생님 화면에서 되살릴 수 있습니다.' : '연결이 끊겼습니다. 다시 연결하고 있습니다.'}
+          <WifiOff aria-hidden /> {BROKEN[status]}
         </p>
       )}
       <div className="relative min-h-0 flex-1 [&>*]:h-full">
@@ -182,15 +175,16 @@ function TvBar({ view, offset }: { view: PublicView; offset: number }) {
 // ───────────────────────── 게임 전 ─────────────────────────
 
 function TvLobby({ view }: { view: PublicView }) {
-  const { site } = useSite();
   const c = composition(view.players.length, view.settings);
   return (
     <main className="grid grid-cols-[minmax(0,31rem)_minmax(0,1fr)]">
       <section className="flex flex-col items-center justify-center gap-[1.2rem] bg-exit px-[2rem] text-center">
-        <Qr text={joinUrl(site, view.code)} className="w-[17rem] rounded-[0.8rem]" />
+        <Qr text={joinUrl(view.code)} className="w-[17rem] rounded-[0.8rem]" />
         <p>
-          <span className="block text-[1.2rem]">또는 이 주소에서 ‘학생용’을 누르고 방 번호를 적으세요</span>
-          <span className="mt-[0.2rem] block text-[1.6rem] leading-tight font-extrabold break-all">{plainSite(site)}</span>
+          <span className="block text-[1.2rem] text-balance">또는 이 주소에서 ‘학생용’을 누르고 방 번호를 적으세요</span>
+          <span className="mt-[0.2rem] block text-[1.6rem] leading-tight font-extrabold">
+            <SiteAddress />
+          </span>
         </p>
         <p>
           <span className="block text-[1.4rem] font-bold">방 번호</span>

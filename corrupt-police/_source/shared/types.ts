@@ -251,12 +251,3 @@ export type TeacherAction =
   | { type: 'endGame' }
   | { type: 'revealAll' }
   | { type: 'newGame' };
-
-/** 서버가 화면에 보내는 응답. 바뀐 것이 없으면 view 는 오지 않는다. */
-export interface Snapshot<V> {
-  now: number;
-  version: number;
-  view?: V;
-  /** 교사용 화면에만: 지금 접속해 있는 학생 id */
-  online?: string[];
-}

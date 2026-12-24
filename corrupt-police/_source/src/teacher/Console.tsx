@@ -1,77 +1,110 @@
-import { ArrowLeft, BookOpen, ChevronDown, ChevronUp, Eye, EyeOff, Flag, LogOut, Menu, MonitorUp, Pause, Play, RotateCcw, Shuffle, WifiOff } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, BookOpen, ChevronDown, ChevronUp, Download, Eye, EyeOff, Flag, LogOut, Menu, MonitorUp, Pause, Play, Plus, RotateCcw, Shuffle, Wifi, WifiOff } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { GameError } from '../../game/game.ts';
+import { getDesk, openRoom, subscribeDesk } from '../../host/desk.ts';
+import type { Table, TableState } from '../../host/table.ts';
 import { TEAMS } from '../../shared/rules.ts';
 import type { TeacherAction, TeacherView } from '../../shared/types.ts';
 import { Board, type Token } from '../board/Board.tsx';
-import { messageOf } from '../lib/api.ts';
 import { clueMarks, copTokens, failedArrests, membersOf, nameOf, phaseTitle } from '../lib/derive.ts';
-import { useWakeLock } from '../lib/hooks.ts';
-import { useLive } from '../lib/live.ts';
+import { useLasting, useWakeLock } from '../lib/hooks.ts';
+import { seatLink, tvLink } from '../lib/route.ts';
 import { TurnOrder } from '../play/panes.tsx';
 import { CenterPage, Confirm, Modal, Spinner, TeamChip, Timer } from '../ui/kit.tsx';
 import { FeedList, overText, SilenceTape } from '../ui/records.tsx';
 import { LieList, OverBanner, PieceSummary, Replay, RoleChip, ScoreList, VerdictCard } from '../ui/Result.tsx';
 import { RulesDialog } from '../ui/Rules.tsx';
 import { useToast } from '../ui/toast.tsx';
+import { download } from './file.ts';
 import { LobbyConsole } from './LobbyConsole.tsx';
 import { NextStepButton } from './NextStep.tsx';
-import { backup, listBackups, restore } from './session.ts';
 import { StudentDialog, StudentTable } from './Students.tsx';
 
 type Send = (a: TeacherAction) => Promise<boolean>;
 
-export function Console({
-  token,
-  code,
-  onExit,
-  onLogout,
-}: {
-  token: string;
-  code: string;
-  onExit: () => void;
-  onLogout: () => void;
-}) {
-  const { view, online, status, offset, send } = useLive<TeacherView, TeacherAction>(`/teacher/rooms/${code}`, token);
-  const [picked, setPicked] = useState<string | null>(null);
-  useWakeLock(status === 'ok');
-  useBackup(view, token, code);
+/** 방 하나를 이 탭에서 열어 진행한다 */
+export function Console({ code, onExit, onLogout }: { code: string; onExit: () => void; onLogout: () => void }) {
+  const desk = useSyncExternalStore(subscribeDesk, getDesk);
+  useEffect(() => void openRoom(code), [code]);
 
-  useEffect(() => {
-    if (status === 'denied') onLogout();
-  }, [status, onLogout]);
-
-  if (status === 'noRoom') return <LostRoom code={code} token={token} onExit={onExit} />;
-  if (!view) {
-    return (
-      <CenterPage>
-        <div className="board-card p-7">
-          <Spinner label={status === 'offline' ? '서버를 깨우고 있습니다. 1분쯤 걸릴 수 있습니다.' : '방을 불러오고 있습니다.'} />
-          <button type="button" className="btn btn-line w-full" onClick={onExit}>
-            방 목록으로
-          </button>
-        </div>
-      </CenterPage>
-    );
+  if (desk.kind !== 'empty' && desk.code === code) {
+    switch (desk.kind) {
+      case 'open':
+        return <OpenRoom table={desk.table} onExit={onExit} onLogout={onLogout} />;
+      case 'elsewhere':
+        return (
+          <Notice title="다른 창에서 게임을 진행하고 있습니다" onExit={onExit}>
+            <p>게임은 한 창에서만 진행할 수 있습니다. 이 창에서 {code}번 방을 열면 다른 창은 멈춥니다. 학생들은 화면을 그대로 두면 됩니다.</p>
+            <button type="button" className="btn btn-go mt-5 h-14 w-full text-[19px]" onClick={() => void openRoom(code, { force: true })}>
+              이 창에서 진행하기
+            </button>
+          </Notice>
+        );
+      case 'moved':
+        return (
+          <Notice title={`${code}번 방은 다른 곳에서 진행하고 있습니다`} onExit={onExit}>
+            <p>이 방을 다른 창이나 다른 컴퓨터에서 열어, 이 창은 멈췄습니다. 이 창은 닫아도 됩니다.</p>
+          </Notice>
+        );
+      case 'missing':
+        return (
+          <Notice title={`${code}번 방이 이 브라우저에 없습니다`} onExit={onExit}>
+            <p>방은 만든 컴퓨터의 브라우저에만 저장됩니다. 그 컴퓨터에서 열거나, 저장 파일을 옮겨 여세요.</p>
+          </Notice>
+        );
+    }
   }
+  return (
+    <CenterPage>
+      <div className="board-card p-7">
+        <Spinner label="방을 열고 있습니다." />
+      </div>
+    </CenterPage>
+  );
+}
+
+function Notice({ title, onExit, children }: { title: string; onExit: () => void; children: ReactNode }) {
+  return (
+    <CenterPage>
+      <div className="board-card p-7 text-center text-[17px] leading-relaxed">
+        <h1 className="font-sign mb-3 text-[28px] leading-tight">{title}</h1>
+        {children}
+        <button type="button" className="btn btn-line mt-3 w-full" onClick={onExit}>
+          방 목록으로
+        </button>
+      </div>
+    </CenterPage>
+  );
+}
+
+function OpenRoom({ table, onExit, onLogout }: { table: Table; onExit: () => void; onLogout: () => void }) {
+  const toast = useToast();
+  const state = useSyncExternalStore(table.subscribe, table.getState);
+  const { view, online } = state;
+  const [picked, setPicked] = useState<string | null>(null);
+  useWakeLock(true);
+
+  const send = useCallback<Send>(
+    async (action) => {
+      try {
+        table.act(action);
+        return true;
+      } catch (e) {
+        if (!(e instanceof GameError)) console.error(e);
+        toast(e instanceof GameError ? e.message : '처리하지 못했습니다. 다시 해 주세요.', 'bad');
+        return false;
+      }
+    },
+    [table, toast],
+  );
 
   const student = view.players.find((p) => p.id === picked);
+  const seat = student && table.seatOf(student.id);
   return (
     <div className="game">
-      <ConsoleBar view={view} offset={offset} send={send} onExit={onExit} onLogout={onLogout} />
+      <ConsoleBar state={state} send={send} onSave={() => download(table.export())} onExit={onExit} onLogout={onLogout} />
       <div className="flex min-h-0 flex-col">
-        {status === 'offline' && (
-          <p role="alert" className="flex items-center justify-center gap-2 bg-alert px-4 py-2 text-center font-bold text-white">
-            <WifiOff size={20} className="shrink-0" aria-hidden /> 연결이 끊겼습니다. 저절로 다시 연결하고 있습니다.
-          </p>
-        )}
-        {view.paused && (
-          <div className="flex flex-wrap items-center justify-center gap-3 bg-exit px-4 py-2 text-[17px] font-bold">
-            게임이 멈춰 있습니다. 학생들은 움직일 수 없습니다.
-            <button type="button" className="btn btn-dark btn-small" onClick={() => void send({ type: 'resume' })}>
-              <Play size={18} aria-hidden /> 다시 시작
-            </button>
-          </div>
-        )}
+        <Alerts state={state} send={send} onExit={onExit} />
         <div className="flex min-h-0 flex-1 flex-col [&>*]:flex-1">
           {view.phase === 'lobby' && <LobbyConsole view={view} online={online} send={send} onPick={setPicked} />}
           {view.phase === 'draw' && <DrawConsole view={view} online={online} send={send} onPick={setPicked} />}
@@ -81,13 +114,13 @@ export function Console({
           )}
         </div>
       </div>
-      {student && (
+      {student && seat && (
         <StudentDialog
           key={student.id}
           view={view}
           player={student}
           online={online.includes(student.id)}
-          token={token}
+          screen={seatLink(view.code, seat)}
           send={send}
           onClose={() => setPicked(null)}
         />
@@ -96,86 +129,68 @@ export function Console({
   );
 }
 
-/** 단계나 학생의 기기가 바뀔 때마다, 그리고 20초마다 게임을 이 브라우저에 저장해 둔다 */
-function useBackup(view: TeacherView | null, token: string, code: string) {
-  const latest = useRef<TeacherView | null>(null);
-  const saved = useRef<TeacherView | null>(null);
-  latest.current = view;
-
-  const save = () => {
-    if (!latest.current || latest.current === saved.current) return;
-    saved.current = latest.current;
-    // 실패해도 다음 번에 다시 저장한다
-    void backup(token, code).catch(() => undefined);
-  };
-  // 다른 기기로 재입장하면 접속 정보가 바뀌므로, 허용 표시가 사라질 때도 저장한다
-  const key = view ? [view.phaseKey, view.players.length, ...Object.keys(view.rejoinOpen)].join('/') : '';
-  useEffect(() => {
-    if (key) save();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  useEffect(() => {
-    const t = setInterval(save, 20_000);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, code]);
-}
-
-function LostRoom({ code, token, onExit }: { code: string; token: string; onExit: () => void }) {
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const copy = listBackups().find((b) => b.code === code);
-  const revive = async () => {
-    setBusy(true);
-    try {
-      await restore(token, code); // 되살아나면 화면이 저절로 이어진다
-    } catch (e) {
-      toast(messageOf(e), 'bad');
-      setBusy(false);
-    }
-  };
+/** 선생님이 바로 알아야 하는 문제 */
+function Alerts({ state, send, onExit }: { state: TableState; send: Send; onExit: () => void }) {
+  const { view, relays, unsaved, clash } = state;
+  const cut = useLasting(relays.up === 0, 6000);
+  const bar = 'flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-2 text-center font-bold';
   return (
-    <CenterPage>
-      <div className="board-card p-7 text-center">
-        <h1 className="font-sign text-[28px] leading-tight">{code}번 방이 서버에 없습니다</h1>
-        {copy ? (
-          <>
-            <p className="mt-3 text-[17px] leading-relaxed">
-              서버가 다시 켜지면서 방이 사라진 것 같습니다. 이 컴퓨터에 저장된 게임(
-              {copy.round > 0 ? `${copy.round}라운드, ` : ''}
-              {copy.players}명)으로 이어서 할 수 있습니다. 학생들은 화면을 그대로 두면 됩니다.
-            </p>
-            <button type="button" className="btn btn-go mt-5 h-14 w-full text-[19px]" disabled={busy} onClick={() => void revive()}>
-              <RotateCcw size={22} aria-hidden /> {busy ? '되살리는 중' : '게임 되살리기'}
+    <>
+      {cut && (
+        <div role="alert" className={`${bar} bg-alert text-white`}>
+          <WifiOff size={20} className="shrink-0" aria-hidden />
+          <span>학생 기기와 연결되지 않습니다. 인터넷을 확인하세요. 학교 인터넷에서 계속 이러면 휴대폰 핫스팟으로 바꿔 보세요.</span>
+          {view.endsAt !== null && (
+            <button type="button" className="btn btn-line btn-small" onClick={() => void send({ type: 'pause' })}>
+              <Pause size={18} aria-hidden /> 게임 멈추기
             </button>
-          </>
-        ) : (
-          <p className="mt-3 text-[17px] leading-relaxed">방을 지웠거나, 다른 컴퓨터에서 진행하던 게임입니다.</p>
-        )}
-        <button type="button" className="btn btn-line mt-3 w-full" onClick={onExit}>
-          방 목록으로
-        </button>
-      </div>
-    </CenterPage>
+          )}
+        </div>
+      )}
+      {unsaved && (
+        <p role="alert" className={`${bar} bg-alert text-white`}>
+          이 브라우저에 게임이 저장되지 않습니다. 이 창을 닫거나 새로 고치면 게임이 사라집니다. 메뉴에서 ‘저장 파일 받기’를 해 두세요.
+        </p>
+      )}
+      {clash && (
+        <div role="alert" className={`${bar} bg-alert text-white`}>
+          <span>다른 곳에서도 {view.code}번 방을 쓰고 있어, 학생이 엉뚱한 방으로 들어갈 수 있습니다.</span>
+          {view.phase === 'lobby' && (
+            <button type="button" className="btn btn-line btn-small" onClick={onExit}>
+              <Plus size={18} aria-hidden /> 방 목록에서 새 방 만들기
+            </button>
+          )}
+        </div>
+      )}
+      {view.paused && (
+        <div className={`${bar} bg-exit text-[17px]`}>
+          게임이 멈춰 있습니다. 학생들은 움직일 수 없습니다.
+          <button type="button" className="btn btn-dark btn-small" onClick={() => void send({ type: 'resume' })}>
+            <Play size={18} aria-hidden /> 다시 시작
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
 function ConsoleBar({
-  view,
-  offset,
+  state: { view, relays },
   send,
+  onSave,
   onExit,
   onLogout,
 }: {
-  view: TeacherView;
-  offset: number;
+  state: TableState;
   send: Send;
+  onSave: () => void;
   onExit: () => void;
   onLogout: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const [rules, setRules] = useState(false);
-  const [asking, setAsking] = useState<'end' | 'new' | null>(null);
+  const [asking, setAsking] = useState<'end' | 'new' | 'logout' | null>(null);
+  const linked = `학생 기기와 이어 주는 중계 서버 ${relays.total}곳 중 ${relays.up}곳에 연결됨`;
   const timed = view.endsAt !== null || view.pausedLeft !== null;
   const playing = view.round > 0 && !view.over;
   const icon = 'grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/15';
@@ -199,7 +214,7 @@ function ConsoleBar({
       <div className="ml-auto flex items-center gap-1.5">
         {timed && (
           <>
-            <Timer view={view} offset={offset} className="py-1.5 text-[32px]" />
+            <Timer view={view} offset={0} className="py-1.5 text-[32px]" />
             <button type="button" className="min-h-11 rounded-lg px-2.5 font-bold whitespace-nowrap hover:bg-white/15" onClick={() => void send({ type: 'addTime', seconds: 30 })}>
               +30초
             </button>
@@ -210,7 +225,15 @@ function ConsoleBar({
             <Pause size={20} aria-hidden /> <span className="max-sm:sr-only">멈춤</span>
           </button>
         )}
-        <a href={`/tv?code=${view.code}`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 font-bold hover:bg-white/15">
+        <span
+          role="img"
+          aria-label={linked}
+          title={linked}
+          className={`grid size-9 shrink-0 place-items-center ${relays.up ? 'text-white/80' : 'text-[#ff8c94]'}`}
+        >
+          {relays.up ? <Wifi size={20} /> : <WifiOff size={20} />}
+        </span>
+        <a href={tvLink(view.code)} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 font-bold hover:bg-white/15">
           <MonitorUp size={20} aria-hidden /> <span className="max-sm:sr-only">TV 화면</span>
         </a>
         <button type="button" onClick={() => setMenu(true)} className={icon} aria-label="메뉴" title="메뉴">
@@ -234,7 +257,15 @@ function ConsoleBar({
                 <RotateCcw size={20} aria-hidden /> 같은 학생들로 새 게임 준비하기
               </button>
             )}
-            <button type="button" className="btn btn-line w-full justify-start" onClick={onLogout}>
+            <div>
+              <button type="button" className="btn btn-line w-full justify-start" onClick={onSave}>
+                <Download size={20} aria-hidden /> 저장 파일 받기
+              </button>
+              <p className="mt-1.5 text-[15px] leading-snug text-soft">
+                다른 컴퓨터에서 이어 할 때 씁니다. 학생 이름과 신분이 들어 있으니 다른 사람에게 보내지 마세요.
+              </p>
+            </div>
+            <button type="button" className="btn btn-line w-full justify-start" onClick={() => { setMenu(false); setAsking('logout'); }}>
               <LogOut size={20} aria-hidden /> 로그아웃
             </button>
           </div>
@@ -244,6 +275,11 @@ function ConsoleBar({
       {asking === 'end' && (
         <Confirm title="게임 끝내기" yes="끝내고 투표하기" danger onClose={() => setAsking(null)} onYes={() => void send({ type: 'endGame' })}>
           {view.round}라운드에서 게임을 끝내고 바로 부패 경찰 투표로 넘어갑니다. 되돌릴 수 없습니다.
+        </Confirm>
+      )}
+      {asking === 'logout' && (
+        <Confirm title="로그아웃" yes="로그아웃" onClose={() => setAsking(null)} onYes={onLogout}>
+          로그아웃하면 게임이 멈춥니다. 다시 들어와 이 방을 열면 이어서 할 수 있습니다.
         </Confirm>
       )}
       {asking === 'new' && (

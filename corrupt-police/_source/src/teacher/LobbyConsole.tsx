@@ -1,4 +1,4 @@
-import { Bot, ChevronDown, MonitorUp } from 'lucide-react';
+import { Bot, ChevronDown, Copy, MonitorUp, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   CLASS_SETTINGS,
@@ -9,8 +9,10 @@ import {
   SETTING_LIMITS,
 } from '../../shared/rules.ts';
 import type { Settings, TeacherAction, TeacherView } from '../../shared/types.ts';
-import { joinUrl, plainSite, useSite } from '../lib/address.ts';
+import { joinUrl, tvLink } from '../lib/route.ts';
 import { Qr } from '../ui/Qr.tsx';
+import { SiteAddress } from '../ui/SiteAddress.tsx';
+import { useToast } from '../ui/toast.tsx';
 import { NextStepButton } from './NextStep.tsx';
 import { OnlineDot } from './Students.tsx';
 
@@ -27,9 +29,15 @@ export function LobbyConsole({
   send: Send;
   onPick: (id: string) => void;
 }) {
-  const { sites, site, choose } = useSite();
+  const toast = useToast();
   const bots = view.players.filter((p) => p.bot).length;
   const goal = view.settings.thieves + view.settings.corrupt + POLICE_RANGE.min;
+  const url = joinUrl(view.code);
+  const copy = () =>
+    navigator.clipboard.writeText(url).then(
+      () => toast('주소를 복사했습니다. 학급 게시판이나 단체 대화방에 붙여 넣으세요.'),
+      () => toast('복사하지 못했습니다. QR 코드를 쓰거나 주소를 직접 적어 주세요.', 'bad'),
+    );
 
   return (
     <div className="min-h-0 overflow-y-auto">
@@ -37,32 +45,36 @@ export function LobbyConsole({
         <div className="space-y-5">
           <section className="overflow-hidden rounded-xl bg-exit shadow-sign">
             <div className="grid items-center gap-6 p-6 sm:grid-cols-[176px_minmax(0,1fr)]">
-              <Qr text={joinUrl(site, view.code)} className="size-[176px] rounded-lg" />
+              <Qr text={url} className="size-[176px] rounded-lg" />
               <div className="min-w-0">
                 <p className="font-bold">방 번호</p>
                 <p className="font-sign text-[76px] leading-none tracking-wide tabular-nums">{view.code}</p>
                 <p className="mt-3 text-[16px] leading-snug font-medium">
                   QR 코드를 찍거나, 아래 주소에서 ‘학생용’을 누르고 방 번호를 적습니다.
                 </p>
-                <p className="mt-1 text-[18px] font-extrabold break-all">{plainSite(site)}</p>
+                <p className="mt-1 text-[17px] leading-snug font-extrabold">
+                  <SiteAddress />
+                </p>
+                <button type="button" className="mt-1 inline-flex min-h-11 items-center gap-1.5 font-bold underline underline-offset-4" onClick={() => void copy()}>
+                  <Copy size={18} aria-hidden /> 입장 주소 복사하기
+                </button>
               </div>
             </div>
-            {sites.length > 1 && (
-              <div className="border-t-2 border-ink/15 px-6 py-3">
-                <label htmlFor="site-address" className="block text-[15px]">
-                  학생 기기에서 열리지 않으면 다른 주소로 바꿔 보세요.
-                </label>
-                <select id="site-address" className="field mt-1.5" value={site} onChange={(e) => choose(e.target.value)}>
-                  {sites.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <a href={`/tv?code=${view.code}`} target="_blank" rel="noreferrer" className="btn btn-dark h-14 w-full rounded-none text-[18px]">
+            <a href={tvLink(view.code)} target="_blank" rel="noreferrer" className="btn btn-dark h-14 w-full rounded-none text-[18px]">
               <MonitorUp size={22} aria-hidden /> TV 화면 열기 (새 창)
             </a>
           </section>
+
+          <p className="flex items-start gap-2.5 rounded-xl bg-white px-5 py-4 text-[16px] leading-snug shadow-sign">
+            <TriangleAlert size={22} className="mt-px shrink-0 text-alert" aria-hidden />
+            <span>
+              <b>게임이 끝날 때까지 이 창을 닫지 마세요.</b> 이 창이 게임을 진행합니다.{' '}
+              <span className="pointer-coarse:hidden">TV 화면이나 다른 창으로 가려 두는 것은 괜찮습니다.</span>
+              <span className="hidden pointer-coarse:inline">
+                휴대폰이나 태블릿은 다른 앱으로 넘어가면 게임도 멈추므로, 되도록 PC에서 진행하세요.
+              </span>
+            </span>
+          </p>
 
           <section className="board-card p-5">
             <h2 className="font-sign text-[24px]">들어온 학생 {view.players.length}명</h2>

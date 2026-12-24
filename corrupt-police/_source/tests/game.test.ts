@@ -148,10 +148,10 @@ describe('피스와 말 배치', () => {
     const ctx = makeCtx(8);
     const r = drawn(20, ctx);
     next(r, ctx);
-    ctx.now += 181_000;
+    ctx.now += 182_000;
     expect(tick(r, ctx)).toBe(true);
     expect(copsOf(r).every((p) => p.pos)).toBe(true);
-    ctx.now += 181_000;
+    ctx.now += 182_000;
     tick(r, ctx);
     expect(r.phase).toBe('thieves');
     const loot = new Set(r.pieces.map((x) => x.station));
@@ -207,7 +207,7 @@ describe('도둑 이동', () => {
     const ctx = makeCtx(13);
     const r = started(ctx, { pieces: ['시청'] });
     playerAct(r, thief(r, 0).id, { type: 'draft', path: ['광나루', '아차산'] }, ctx);
-    ctx.now += 181_000;
+    ctx.now += 182_000;
     tick(r, ctx);
     expect(thief(r, 0).pos).toBe('아차산');
     expect(thief(r, 1).pos).toBe('천호');
@@ -410,9 +410,9 @@ describe('라운드 진행', () => {
     const ctx = makeCtx(30);
     const r = started(ctx);
     next(r, ctx);
-    ctx.now += 299_000;
-    expect(tick(r, ctx)).toBe(false);
-    ctx.now += 2_000;
+    ctx.now += 301_000;
+    expect(tick(r, ctx)).toBe(false); // 마지막 순간에 누른 것이 도착할 틈을 준다
+    ctx.now += 1_000;
     expect(tick(r, ctx)).toBe(true);
     expect(activeTeams(r)).toEqual(['blue']);
   });

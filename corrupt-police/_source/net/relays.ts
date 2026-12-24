@@ -27,7 +27,7 @@ export const PUBLIC_RELAYS: readonly Relay[] = [
 
 /** 개발할 때만: 주소에 ?relay=ws://localhost:9001 을 붙이면 내 컴퓨터에서 띄운 중계 서버를 쓴다 */
 export function relaysFrom(search: string): readonly Relay[] {
-  const own = (new URLSearchParams(search).get('relay') ?? '').split(',').filter((url) => /^ws:\/\/(localhost|127\.0\.0\.1):\d+$/.test(url));
+  const own = (new URLSearchParams(search).get('relay') ?? '').split(',').filter((url) => /^ws:\/\/(localhost|127\.0\.0\.1):\d+(\/\w*)?$/.test(url));
   return own.length ? own.map((url) => ({ url })) : PUBLIC_RELAYS;
 }
 
@@ -52,6 +52,8 @@ export const connect: MakeChannel = (topics, onMessage, onChange) =>
   new Channel(relaysFrom(globalThis.location?.search ?? ''), topics, onMessage, onChange);
 
 const REMEMBER = 4000;
+const MAX_WAIT_MS = 20_000;
+const MAX_WAIT_ALONE_MS = 5000;
 
 class Pool {
   private readonly links: { relay: Relay; conn: MqttConnection | null; up: boolean; fails: number; stopWait: () => void }[];
@@ -78,10 +80,13 @@ class Pool {
       link.up = false;
       link.conn = null;
       link.fails = was ? 0 : link.fails + 1;
-      // 막혀 있는 곳은 점점 드물게, 최대 20초마다 다시 시도한다
-      const wait = Math.min(20_000, 1000 * 2 ** link.fails) * (0.75 + Math.random() * 0.5);
-      if (!this.closed) link.stopWait = after(wait, () => this.connect(link));
-      if (was) this.onChange();
+      if (this.closed) return;
+      // 막혀 있는 곳은 점점 드물게 다시 시도한다. 하나도 이어지지 않았을 때는 더 자주 한다.
+      const most = this.up ? MAX_WAIT_MS : MAX_WAIT_ALONE_MS;
+      link.stopWait = after(Math.min(most, 1000 * 2 ** link.fails) * (0.75 + Math.random() * 0.5), () => this.connect(link));
+      if (!was) return;
+      if (!this.up) this.hurry();
+      this.onChange();
     };
     try {
       link.conn = new MqttConnection({
@@ -109,6 +114,15 @@ class Pool {
     for (const link of this.links) {
       if (link.conn) link.conn.check();
       else this.connect(link);
+    }
+  }
+
+  /** 마지막 한 곳까지 끊기면, 오래 기다리고 있던 곳도 곧 다시 시도한다 */
+  private hurry(): void {
+    for (const link of this.links) {
+      if (link.conn) continue;
+      link.stopWait();
+      link.stopWait = after(500 + Math.random() * 1500, () => this.connect(link));
     }
   }
 

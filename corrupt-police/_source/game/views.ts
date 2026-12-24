@@ -1,6 +1,6 @@
 /**
  * 누가 보느냐에 따라 보낼 정보를 고른다.
- * 비밀(신분, 도둑 위치, 피스 위치, 조사 결과)은 여기서 걸러 서버 밖으로 나가지 않게 한다.
+ * 비밀(신분, 도둑 위치, 피스 위치, 조사 결과)은 여기서 걸러 선생님 브라우저 밖으로 나가지 않게 한다.
  */
 import { silentFrom } from '../shared/rules.ts';
 import type { PlayerView, PublicPlayer, PublicView, TeacherView, TeamReport, ThiefInfo } from '../shared/types.ts';

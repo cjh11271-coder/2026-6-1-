@@ -182,10 +182,87 @@ describe('중계 서버 여러 곳', () => {
   });
 });
 
+describe('다시 연결하는 간격', () => {
+  /** 켜져 있는 곳에만 연결되는 가짜 웹소켓. 연결을 시도한 때를 적어 둔다. */
+  function fakeSockets() {
+    const on = new Set<string>();
+    const tries: { url: string; at: number }[] = [];
+    const open = new Set<FakeSocket>();
+    class FakeSocket {
+      static readonly OPEN = 1;
+      readyState = 0;
+      bufferedAmount = 0;
+      onopen?: () => void;
+      onmessage?: (e: { data: ArrayBuffer }) => void;
+      onclose?: () => void;
+      constructor(readonly url: string) {
+        tries.push({ url, at: Date.now() });
+        setTimeout(() => (on.has(url) ? this.accept() : this.onclose?.()), 10);
+      }
+      private accept() {
+        this.readyState = 1;
+        open.add(this);
+        this.onopen?.();
+      }
+      send(packet: Uint8Array) {
+        const reply = { 0x10: [0x20, 2, 0, 0], 0x82: [0x90, 3, 0, 1, 0], 0xc0: [0xd0, 0] }[packet[0]];
+        if (reply) setTimeout(() => this.onmessage?.({ data: Uint8Array.from(reply).buffer }), 5);
+      }
+      close() {
+        this.readyState = 3;
+        open.delete(this);
+      }
+    }
+    vi.stubGlobal('WebSocket', FakeSocket);
+    const off = (url: string) => {
+      on.delete(url);
+      for (const s of open) if (s.url === url) s.onclose?.();
+    };
+    /** 그 주소로 연결을 시도한 사이사이의 간격 */
+    const gaps = (url: string, since: number) => {
+      const times = tries.filter((t) => t.url === url && t.at >= since).map((t) => t.at);
+      return times.slice(1).map((t, i) => t - times[i]);
+    };
+    return { on, off, tries, gaps };
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('이어진 곳이 있으면 막힌 곳은 드물게, 모두 끊기면 곧바로 자주 시도한다', async () => {
+    vi.useFakeTimers();
+    const net = fakeSockets();
+    const [good, bad] = ['ws://good', 'ws://bad'];
+    net.on.add(good);
+    const c = new Channel([{ url: good }, { url: bad }], ['t'], () => undefined, () => undefined);
+    cleanup.push(() => c.close());
+    c.openRelays();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(c.relaysUp).toBe(1);
+    const slow = net.gaps(bad, Date.now() - 60_000);
+    expect(Math.min(...slow)).toBeGreaterThan(14_000);
+
+    net.off(good);
+    const cutAt = Date.now();
+    expect(c.relaysUp).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    for (const url of [good, bad]) {
+      expect(net.tries.find((t) => t.url === url && t.at > cutAt)!.at - cutAt, url).toBeLessThan(2100);
+      expect(Math.max(...net.gaps(url, cutAt)), url).toBeLessThan(6500);
+    }
+
+    net.on.add(bad);
+    await vi.advanceTimersByTimeAsync(6500);
+    expect(c.relaysUp).toBe(1);
+  });
+});
+
 describe('중계 서버 주소', () => {
   it('내 컴퓨터의 주소만 바꿔 쓸 수 있다', () => {
     expect(relaysFrom('?relay=ws://localhost:9001,ws://127.0.0.1:9002')).toEqual([{ url: 'ws://localhost:9001' }, { url: 'ws://127.0.0.1:9002' }]);
-    expect(relaysFrom('?relay=wss://evil.example:443/mqtt')).toBe(PUBLIC_RELAYS);
+    expect(relaysFrom('?relay=ws://127.0.0.1:9001/mqtt')).toEqual([{ url: 'ws://127.0.0.1:9001/mqtt' }]);
+    for (const url of ['wss://evil.example:443/mqtt', 'ws://localhost:9001@evil.example', 'ws://localhost:9001/x@evil.example', 'ws://localhost.evil.example:9001']) {
+      expect(relaysFrom(`?relay=${url}`), url).toBe(PUBLIC_RELAYS);
+    }
     expect(relaysFrom('?room=1234')).toBe(PUBLIC_RELAYS);
   });
 });
