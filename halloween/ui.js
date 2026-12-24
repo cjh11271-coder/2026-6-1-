@@ -6,18 +6,35 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = (n, cls) => `<img class="ic ${cls || ''}" src="img/${n}.webp" alt="">`;
 
-  /** 바뀐 때만 다시 그리고, 쓰던 입력칸은 그대로 둔다 */
+  /** 바뀐 곳만 고쳐 그린다. 쓰던 입력칸(한글 조합 중 포함)과 스크롤, 진행 중인 움직임이 그대로 남는다. */
   function mount(el, html) {
     if (!el || el._html === html) return;
     el._html = html;
-    const keep = {}, a = document.activeElement;
-    el.querySelectorAll('input[id],select[id]').forEach(i => { keep[i.id] = /checkbox|radio/.test(i.type) ? i.checked : i.value; });
-    const fid = a && el.contains(a) ? a.id : '', sel = fid && a.type === 'text' ? [a.selectionStart, a.selectionEnd] : null;
-    const scr = Array.from(el.querySelectorAll('[data-scroll]')).map(x => x.scrollTop);
-    el.innerHTML = html;
-    el.querySelectorAll('input[id],select[id]').forEach(i => { if (i.id in keep && !i.dataset.fresh) { if (/checkbox|radio/.test(i.type)) i.checked = keep[i.id]; else i.value = keep[i.id]; } });
-    el.querySelectorAll('[data-scroll]').forEach((x, i) => { x.scrollTop = scr[i] || 0; });
-    if (fid) { const n = document.getElementById(fid); if (n) { n.focus(); if (sel && n.setSelectionRange) n.setSelectionRange(sel[0], sel[1]); } }
+    const t = document.createElement('template'); t.innerHTML = html;
+    patch(el, t.content);
+  }
+  // 이름표(id, data-k, data-submit)가 같으면 같은 것으로 본다. data-k가 달라지면 새로 만들어서 움직임이 다시 나온다.
+  const keyOf = n => n.nodeType === 1 ? n.id || n.dataset.k || n.dataset.submit || '' : '';
+  const alike = (a, b) => a.nodeName === b.nodeName && keyOf(a) === keyOf(b);
+  const drop = n => { const next = n.nextSibling; n.remove(); return next; };
+  function patch(from, to) {
+    let a = from.firstChild;
+    Array.from(to.childNodes).forEach(b => {
+      if (keyOf(b)) { // 짝이 뒤쪽에 있으면 옮기지 않고(옮기면 입력이 끊긴다) 앞의 것들을 지운다
+        let m = a; while (m && !alike(m, b)) m = m.nextSibling;
+        while (m && a !== m) a = drop(a);
+      }
+      if (a && alike(a, b)) { sync(a, b); a = a.nextSibling; } else from.insertBefore(b, a);
+    });
+    while (a) a = drop(a);
+  }
+  function sync(a, b) {
+    if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+    if (a.hasAttribute('data-timer')) return; // 시계는 tick()이 맡는다
+    Array.from(b.attributes).forEach(x => { if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); });
+    Array.from(a.attributes).forEach(x => { if (!b.hasAttribute(x.name)) a.removeAttribute(x.name); });
+    if (a.nodeName === 'INPUT' && !a.id) a.checked = b.checked; // id가 있으면 사용자가 고른 대로 둔다
+    patch(a, b);
   }
   let toastT;
   function toast(msg, bad) {
@@ -75,7 +92,7 @@
       return `<li class="${p.id === mine ? 'mine' : ''}">${tag(pub, p.id)}${g >= 0 ? `<span class="ally g${g}">동맹 ${g + 1}</span>` : pub.phase === 'lobby' || pub.phase === 'alliance' ? '' : '<span class="ally">솔로</span>'}<span class="sc">${p.score}점</span></li>`;
     }).join('')}</ul>`;
   }
-  const logs = (pub, n) => `<ul class="log">${pub.log.slice(-(n || 40)).reverse().map(l => `<li class="${l.type}">${l.r ? `<i>${l.r}R</i>` : ''}${esc(l.text)}</li>`).join('') || '<li class="mut">아직 기록이 없어요</li>'}</ul>`;
+  const logs = (pub, n) => `<ul class="log">${pub.log.slice(-(n || 40)).reverse().map(l => `<li class="t-${l.type}">${l.r ? `<i>${l.r}R</i>` : ''}${esc(l.text)}</li>`).join('') || '<li class="mut">아직 기록이 없어요</li>'}</ul>`;
   const kills = pub => pub.kills.length ? `<div class="kills">${pub.kills.map(k => `<div><img src="img/m${k.mid}.webp" alt=""><b>${MONSTERS[k.mid].name}</b><small>${esc(P(pub, k.by).name)}</small></div>`).join('')}</div>` : '<p class="mut">아직 쓰러진 몬스터가 없어요</p>';
 
   /** 이번 공격에서 공개되는 것: 누구 차례였는지, 쓰러뜨렸는지 */
@@ -84,20 +101,21 @@
     if (!L) return '';
     const head = `<div class="turnline">${L.turn + 1}번째 ${tag(pub, L.pid)} 공격!</div>`;
     if (!L.kills.length) return head + '<p class="hushed">아무 몬스터도 쓰러지지 않았어요…</p>';
-    return head + L.kills.map(k => `<div class="killcard"><div class="boom"><img src="img/m${k.mid}.webp" alt=""></div><div><b>${MONSTERS[k.mid].name}</b> 쓰러짐!<br>${tag(pub, k.by)} 획득<div class="gain">+${MONSTERS[k.mid].hp}점 ${loot(k.mid)}</div>${k.enter ? `<small>전장 ${k.f + 1}에 ${MONSTERS[k.enter].name} 등장!</small>` : ''}</div></div>`).join('');
+    return head + L.kills.map((k, i) => `<div class="killcard" data-k="e${L.n}-${i}"><div class="boom"><img src="img/m${k.mid}.webp" alt=""></div><div><b>${MONSTERS[k.mid].name}</b> 쓰러짐!<br>${tag(pub, k.by)} 획득<div class="gain">+${MONSTERS[k.mid].hp}점 ${loot(k.mid)}</div>${k.enter ? `<small>전장 ${k.f + 1}에 ${MONSTERS[k.enter].name} 등장!</small>` : ''}</div></div>`).join('');
   }
   function result(pub) {
     const R = pub.result;
     return `<div class="result"><div class="winner">${icon('trophy')}<div><small>${R.early ? '여기까지의 점수로 ' : ''}승리!</small><div>${R.winners.map(id => tag(pub, id)).join(' ')}</div><p>${icon('piece')} 상품 피스 6개${R.winners.length > 1 ? ` → 한 팀에 ${R.prize}개씩` : ''}</p></div></div>
-      <ol class="ranks">${R.rows.map(r => `<li class="${r.rank === 1 ? 'first' : ''}"><i>${r.rank}</i><div>${r.members.map((m, i) => tag(pub, m) + `<span class="sc">${r.scores[i]}점</span>`).join(' + ')}${r.members.length > 1 ? `<small>${r.sum} ÷ ${r.members.length}</small>` : ''}</div><b>${r.members.length > 1 ? r.final.toFixed(1) : r.final}점</b></li>`).join('')}</ol></div>`;
+      <ol class="ranks">${R.rows.map(r => `<li class="${r.rank === 1 ? 'first' : ''}"><i>${r.rank}</i><div>${r.members.map((m, i) => tag(pub, m) + (r.members.length > 1 ? `<span class="sc">${r.scores[i]}점</span>` : '')).join(' + ')}${r.members.length > 1 ? `<small>${r.sum} ÷ ${r.members.length}</small>` : ''}</div><b>${r.members.length > 1 ? r.final.toFixed(1) : r.final}점</b></li>`).join('')}</ol></div>`;
   }
   const replay = list => `<ul class="log secret" data-scroll>${list.map(s => `<li><i>${s.r}R${s.turn ? '-' + s.turn : ''}</i><div>${esc(s.text)}${(s.sub || []).map(x => `<small>${esc(x)}</small>`).join('')}</div></li>`).join('') || '<li class="mut">아직 기록이 없어요</li>'}</ul>`;
 
   /* 규칙 */
   const card = (h, body) => `<section class="card"><h3>${h}</h3>${body}</section>`;
+  const ALLY = `<ul><li>게임 시작 전에만, 최대 3팀까지 맺을 수 있고 바꿀 수 없어요.</li><li>게임이 끝나면 동맹끼리 승점을 더해서 똑같이 나눠요. (소수 첫째 자리까지)</li><li>동맹이 많다고 무조건 유리한 건 아니에요!</li></ul>`;
   function rules() {
     return card('게임 목표', `<p><b class="hot">마지막 한 방</b>으로 몬스터의 체력을 0으로 만든 팀이 승점과 전리품을 <b>모두</b> 가져가요. 13마리를 모두 쓰러뜨렸을 때 승점이 가장 높으면 승리! 모두 승점 5점과 단검 1장으로 시작해요.</p>`)
-      + card('동맹', `<ul><li>게임 시작 전에만, 최대 3팀까지 맺을 수 있고 바꿀 수 없어요.</li><li>게임이 끝나면 동맹끼리 승점을 더해서 똑같이 나눠요. (소수 첫째 자리까지)</li><li>동맹이 많다고 무조건 유리한 건 아니에요!</li></ul>`)
+      + card('동맹', ALLY)
       + card('한 라운드는 4단계', `<ol><li><b>승점 나누기</b> 같은 동맹에게만 줄 수 있고, 1점은 남겨야 해요.</li><li><b>공격 순서</b> 승점이 높은 팀부터. 같으면 1라운드는 공 뽑기, 2라운드부터는 지난 라운드에 먼저 공격한 팀이 뒤로 가요.</li><li><b>몰래 고르기</b> 전장 1곳과 무기 1장. 매 라운드 꼭 공격해야 해요.</li><li><b>공격</b> 순서대로 진행! 쓰러진 자리는 대기열 맨 앞 몬스터가 바로 채워요.</li></ol>`)
       + card('비밀과 공개', `<p>${icon('lock')} <b>비밀</b> 몬스터의 남은 체력, 누가 어느 전장을 어떤 무기로 공격했는지</p><p>${icon('horn')} <b>공개</b> 마지막에 쓰러뜨린 팀, 그 팀이 얻은 승점과 전리품</p>`)
       + card('무기', `<div class="wlist">${Object.keys(WEAPONS).map(w => `<div>${icon(w)}<b>${WEAPONS[w].name}</b><i>${WEAPONS[w].atk}</i><small>${WEAPONS[w].desc}</small></div>`).join('')}</div><p class="mut">단검 말고는 모두 한 번 쓰면 사라져요. 독이나 폭탄으로 쓰러져도 그 무기를 쓴 팀이 얻어요.</p>`)
@@ -128,5 +146,5 @@
   }
   setInterval(tick, 250);
 
-  window.UI = { $, esc, icon, mount, toast, dialog, confirm, ghost, P, tag, loot, PHASES, fieldCard, fields, queue, order, scores, logs, kills, lastText, result, replay, card, rules, quiz, setClock, leftNow, tick };
+  window.UI = { $, esc, icon, mount, toast, dialog, confirm, ghost, P, tag, loot, PHASES, fieldCard, fields, queue, order, scores, logs, kills, lastText, result, replay, card, ALLY, rules, quiz, setClock, leftNow, tick };
 })();

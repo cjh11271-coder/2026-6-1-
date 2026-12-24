@@ -61,7 +61,7 @@
   /* ---------- 상태 만들기 ---------- */
   function create(cfg) {
     return {
-      v: 1, phase: 'lobby', round: 0, seq: 0,
+      v: 1, game: 1, phase: 'lobby', round: 0, seq: 0,
       cfg: Object.assign({ alliance: 300, transfer: 120, pick: 300 }, cfg || {}),
       players: [], alliances: [], proposals: [], trades: [],
       fields: [null, null, null], bombs: [], queue: [], kills: [],
@@ -75,20 +75,36 @@
   const log = (S, text, type) => { S.log.push({ r: S.round, text, type: type || '' }); if (S.log.length > 200) S.log.shift(); };
   const nextId = S => 'x' + (++S.seq);
 
+  /** 팀 이름과 비밀번호 확인. 다듬은 이름을 돌려준다. */
+  function checkTeam(S, name, pin, self) {
+    name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 10).trim();
+    if (!name) fail('팀 이름을 써 주세요.');
+    if (!/^\d{4}$/.test(pin)) fail('팀 비밀번호는 숫자 4자리예요.');
+    if (S.players.some(p => p.id !== self && p.name === name)) fail('이미 있는 팀 이름이에요.');
+    return name;
+  }
+  function newTeam(id, name, pin, av, bot) {
+    const p = { id, name, pin, av, bot, score: START_SCORE, piece: 0, cards: {}, scouts: [], history: [], notes: [] };
+    TRADABLE.forEach(c => { p.cards[c] = 0; });
+    return p;
+  }
   function addPlayer(S, name, pin, bot) {
     if (S.phase !== 'lobby' && S.phase !== 'alliance') fail('게임이 이미 시작돼서 새 팀을 만들 수 없어요.');
     if (S.players.length >= MAX_TEAMS) fail('팀이 꽉 찼어요. (최대 ' + MAX_TEAMS + '팀)');
-    name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 10);
-    pin = String(pin || '');
-    if (!name) fail('팀 이름을 써 주세요.');
-    if (!/^\d{4}$/.test(pin)) fail('팀 비밀번호는 숫자 4자리예요.');
-    if (S.players.some(p => p.name === name)) fail('이미 있는 팀 이름이에요.');
+    pin = String(pin || ''); name = checkTeam(S, name, pin);
     const used = S.players.map(p => p.av);
     let av = 0; while (used.includes(av)) av++;
-    const p = { id: 'p' + (++S.seq), name, pin, av, bot: !!bot, score: START_SCORE, piece: 0, cards: {}, scouts: [], history: [], notes: [] };
-    TRADABLE.forEach(c => { p.cards[c] = 0; });
+    const p = newTeam('p' + (++S.seq), name, pin, av, !!bot);
     S.players.push(p);
     return p;
+  }
+  /** 팀은 그대로 두고 처음부터 다시 (연습 게임 뒤 진짜 게임, 한 판 더) */
+  function rematch(S) {
+    const N = create(S.cfg);
+    N.seq = S.seq; N.game = (S.game || 1) + 1;
+    N.players = S.players.map(p => newTeam(p.id, p.name, p.pin, p.av, p.bot));
+    Object.keys(S).forEach(k => { delete S[k]; });
+    Object.assign(S, N);
   }
   function removePlayer(S, pid) {
     if (S.phase !== 'lobby' && S.phase !== 'alliance') fail('게임이 시작된 뒤에는 팀을 뺄 수 없어요.');
@@ -362,7 +378,7 @@
 
   /* ---------- 게임 끝 ---------- */
   function finish(S, early) {
-    S.phase = 'end';
+    S.phase = 'end'; S.trades = [];
     S.timer = { total: 0, left: 0, endAt: 0, running: false };
     const groups = S.alliances.map(a => a.slice());
     S.players.forEach(p => { if (!allyOf(S, p.id)) groups.push([p.id]); });
@@ -379,6 +395,7 @@
   /* ---------- 선생님 수정 ---------- */
   function adjust(S, pid, d) {
     const p = get(S, pid);
+    if (d.name !== undefined) { p.name = checkTeam(S, d.name, String(d.pin), pid); p.pin = String(d.pin); }
     if (Number.isInteger(d.score)) p.score = Math.max(0, d.score);
     if (Number.isInteger(d.piece)) p.piece = Math.max(0, d.piece);
     TRADABLE.forEach(c => { if (d.cards && Number.isInteger(d.cards[c])) p.cards[c] = Math.max(0, d.cards[c]); });
@@ -394,7 +411,7 @@
   /** 모두에게 보여도 되는 것만. 남은 체력·고른 무기·전장·독/얼음/폭탄 상태는 절대 넣지 않는다. */
   function publicView(S, now) {
     return {
-      phase: S.phase, round: S.round,
+      game: S.game || 1, phase: S.phase, round: S.round,
       timer: { total: S.timer.total, left: timeLeft(S, now), running: S.timer.running },
       fields: S.fields.map(m => m ? m.mid : 0), queue: S.queue, kills: S.kills,
       players: S.players.map(p => ({ id: p.id, name: p.name, av: p.av, score: p.score, bot: p.bot, done: S.phase === 'pick' && !!S.picks[p.id] })),
@@ -407,7 +424,7 @@
     const p = S.players.find(x => x.id === pid);
     if (!p) return null;
     return {
-      id: p.id, score: p.score, piece: p.piece, cards: p.cards, scouts: p.scouts, history: p.history, notes: p.notes.slice(-15),
+      id: p.id, pin: p.pin, score: p.score, piece: p.piece, cards: p.cards, scouts: p.scouts, history: p.history, notes: p.notes.slice(-15),
       pick: S.phase === 'pick' ? S.picks[pid] || null : null,
       proposals: S.proposals.filter(q => q.members.includes(pid)),
       trades: S.trades.filter(t => t.from === pid || t.to === pid),
@@ -416,7 +433,7 @@
 
   return {
     MONSTERS, WEAPONS, ITEMS, TRADABLE, MAX_TEAMS, cardName, josa,
-    create, addPlayer, removePlayer, propose, answerProposal, formAlliance, breakAlliance,
+    create, addPlayer, removePlayer, rematch, propose, answerProposal, formAlliance, breakAlliance,
     next, transfer, buy, scout, trade, answerTrade, submitPick, finish, adjust, avail, allyOf, get, timeLeft,
     publicView, privateView, computeOrder,
   };

@@ -144,6 +144,27 @@ test('공개 정보에 비밀이 섞이지 않는다', () => {
   A.equal(E.privateView(S, id(S, 'C')).pick, null);
 });
 
+test('한 판 더: 팀과 시간 설정은 그대로, 나머지는 모두 처음으로', () => {
+  const S = E.create({ pick: 60 }); ['A', 'B', 'C'].forEach(n => E.addPlayer(S, n, '1234'));
+  const team = () => S.players.map(p => [p.id, p.name, p.pin, p.av]), before = team();
+  E.next(S); E.formAlliance(S, [id(S, 'A'), id(S, 'B')]); E.next(S);
+  give(S, 'A', 'bomb', 2); E.get(S, id(S, 'B')).score = 30; E.get(S, id(S, 'C')).piece = 1; S.fields[0].hp = 3;
+  attack(S, { A: ['bomb', [2]], B: ['dagger', [0]], C: ['dagger', [1]] }); run(S); A.equal(S.kills.length, 1);
+  E.rematch(S);
+  A.deepEqual([S.phase, S.round, S.game, S.cfg.pick], ['lobby', 0, 2, 60]); A.deepEqual(team(), before);
+  S.players.forEach(p => { A.equal(p.score, 5); A.equal(p.piece, 0); A.ok(Object.values(p.cards).every(v => v === 0)); A.deepEqual([p.scouts, p.history, p.notes], [[], [], []]); });
+  for (const k of ['alliances', 'proposals', 'trades', 'bombs', 'kills', 'order', 'prevOrder', 'log', 'secret']) A.deepEqual(S[k], [], k);
+  E.next(S); E.next(S); A.deepEqual(S.fields.map(m => m.hp), [5, 9, 15]); A.equal(S.queue.length, 10);
+});
+
+test('선생님이 팀 이름과 비밀번호 고치기', () => {
+  const S = game(2), a = id(S, 'A');
+  E.adjust(S, a, { name: ' 새   이름 ', pin: '0007' }); A.deepEqual([E.get(S, a).name, E.get(S, a).pin], ['새 이름', '0007']);
+  A.throws(() => E.adjust(S, a, { name: 'B', pin: '0007' }), /이미 있는/); A.throws(() => E.adjust(S, a, { name: 'C', pin: '12' }), /숫자 4자리/);
+  A.equal(E.get(S, a).name, '새 이름');
+  E.adjust(S, a, { name: '새 이름', pin: '1111', score: 9 }); A.deepEqual([E.get(S, a).pin, E.get(S, a).score], ['1111', 9]);
+});
+
 test('무작위 500판이 모두 끝까지 진행된다', () => {
   const rounds = {};
   for (let g = 0; g < 500; g++) {

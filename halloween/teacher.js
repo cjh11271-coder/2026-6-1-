@@ -11,14 +11,14 @@
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('hwm-board') : null;
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } } };
   const logged = () => { try { return sessionStorage.getItem('hwm-t') === PW; } catch (e) { return T.pass; } };
-  const joinUrl = () => { const u = new URL(location.href); u.hash = ''; const r = u.searchParams.get('relay'); u.search = ''; u.searchParams.set('room', T.code); if (r) u.searchParams.set('relay', r); return u.href; };
+  const joinUrl = code => { const u = new URL(location.href); u.hash = ''; const r = u.searchParams.get('relay'); u.search = ''; u.searchParams.set('room', code || T.code); if (r) u.searchParams.set('relay', r); return u.href; };
 
   /* ---------- 상태 저장·전달 ---------- */
   const dump = () => JSON.stringify({ app: 'halloween-monster', S: T.S, code: T.code, keys: T.keys, devices: T.devices });
   function pub() {
     const v = Engine.publicView(T.S, Date.now());
     v.players.forEach(p => { p.on = T.net ? T.net.online(p.id) : 0; });
-    if (v.phase === 'end') v.replay = T.S.secret.filter(s => s.turn);
+    if (v.phase === 'end') v.replay = T.S.secret.filter(s => s.turn).slice(-150); // 메시지 하나는 64KB까지
     return v;
   }
   let saveWarned = false;
@@ -41,10 +41,8 @@
   /* ---------- 학생 요청 처리 ---------- */
   const api = {
     changed,
-    view(pid) {
-      const v = pub(); v.players.forEach(p => { delete p.on; });
-      return { pub: v, me: pid ? Engine.privateView(T.S, pid) : null };
-    },
+    pub() { const v = pub(); v.players.forEach(p => { delete p.on; }); return v; },
+    me: pid => pid ? Engine.privateView(T.S, pid) : null,
     act(dev, a, pid, L) {
       const S = T.S;
       if (!a || typeof a !== 'object') throw new Error('알 수 없는 요청이에요.');
@@ -81,16 +79,20 @@
     if (locked || !navigator.locks) return Promise.resolve(true);
     return new Promise(res => { navigator.locks.request('hwm-host', { ifAvailable: true }, l => { if (!l) { res(false); return; } locked = true; res(true); return new Promise(() => {}); }); });
   }
+  // 화면이 저절로 꺼지지 않게 (다른 창에 다녀오면 풀리므로 다시 건다)
+  const awake = () => { if (navigator.wakeLock && document.visibilityState === 'visible' && (T.S || location.hash === '#board')) navigator.wakeLock.request('screen').catch(() => {}); };
+  document.addEventListener('visibilitychange', awake);
   async function open(d) {
     if (!(await lock())) throw new Error('교사용 화면이 이미 다른 탭에서 열려 있어요. 그 탭을 쓰거나 닫아 주세요.');
     if (T.net) T.net.close();
     Object.assign(T, { S: d.S, code: d.code, keys: d.keys, devices: d.devices || {}, hist: [], relays: 0, auto: false, rang: 0 });
-    T.net = new Net.Host(T, api, n => { T.relays = n; draw(); board(); });
+    const net = T.net = new Net.Host(T, api, n => { if (T.net !== net) return; T.relays = n; const r = $('#relays'); if (r) r.innerHTML = relayList(); draw(); board(); });
     changed();
     await T.net.start();
     if (!T.loop) T.loop = Net.every(1000, loop);
-    if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
+    awake();
   }
+  const relayList = () => T.net.list().map(r => `<li>${icon(r.up ? 'o' : 'x')} <b>${esc(r.name)}</b> ${r.up ? '연결됨' : '연결 안 됨'}</li>`).join('');
   function loop() {
     if (!T.S) return;
     if (T.auto && T.S.phase === 'attack' && T.S.turn < T.S.order.length && Date.now() - T.autoAt >= 5000) { T.autoAt = Date.now(); mutate(S => Engine.next(S)); }
@@ -118,11 +120,13 @@
     order: '공격 순서를 함께 확인한 다음 고르기를 시작하세요.',
     pick: '모두 제출하면 공격을 시작하세요. 안 낸 팀은 몬스터가 있는 전장 하나를 골라 단검으로 자동 공격해요.',
     attack: '한 팀씩 공격이 진행돼요. 쓰러뜨렸을 때만 결과가 공개돼요.',
-    end: '수고하셨어요! 학생 화면에 모든 공격 기록이 공개돼서 함께 복기할 수 있어요.',
+    end: '수고하셨어요! 학생 화면에 모든 공격 기록이 공개돼서 함께 복기할 수 있어요. 한 판 더 할 때는 학생들이 다시 들어올 필요가 없어요.',
   };
   async function next(fromBoard) {
+    if (Date.now() - (T.nextAt || 0) < 400) return; // 실수로 두 번 눌러도 한 단계만
     const m = missing();
     if (m.length && !fromBoard && !(await UI.confirm(`아직 ${m.length}팀이 안 냈어요`, `${m.map(p => esc(p.name)).join(', ')} 팀은 무작위 전장을 단검으로 자동 공격해요.`, '공격 시작'))) return;
+    T.nextAt = Date.now();
     mutate(S => Engine.next(S)); T.autoAt = Date.now();
   }
 
@@ -140,20 +144,20 @@
       ${d ? `<section class="card"><h3>하던 게임이 있어요</h3><p>방 코드 <b>${d.code}</b> · ${d.S.round ? d.S.round + '라운드 ' : ''}${PHASES[d.S.phase][0]} · ${d.S.players.length}팀</p><button class="btn big" data-act="t-resume">이어서 하기</button></section>` : ''}
       <form class="card" data-submit="t-create"><h3>새 게임 만들기</h3><div class="grid3">
         <label>동맹 맺기 (분)<input id="c-al" type="number" min="0" max="60" step="0.5" value="5"></label><label>승점 나누기 (분)<input id="c-tr" type="number" min="0" max="60" step="0.5" value="2"></label><label>몰래 고르기 (분)<input id="c-pk" type="number" min="0" max="60" step="0.5" value="5"></label></div>
-        <p class="mut">제한 시간은 PPT에 적힌 대로예요. 0으로 하면 시계가 나오지 않아요. 시간이 끝나도 선생님이 버튼을 눌러야 넘어가요.</p><button class="btn big">새 방 만들기</button></form>
+        <p class="mut">제한 시간은 PPT에 적힌 대로예요. 0으로 하면 시계가 나오지 않아요. 시간이 끝나도 선생님이 버튼을 눌러야 넘어가요.</p><p class="note">한 판은 10팀이면 6라운드, 5팀이면 10라운드쯤 걸려요. 한 시간 수업 안에 끝내려면 승점 나누기 1분, 몰래 고르기 2분 정도로 줄여 보세요. 다 못 끝내면 다음 시간에 이어서 할 수 있어요.</p><button class="btn big">새 방 만들기</button></form>
       <section class="card"><h3>백업 파일로 이어 하기</h3><p class="mut">학교 컴퓨터가 초기화되거나 다른 컴퓨터에서 할 때 써요.</p><input type="file" id="bk" accept=".json,application/json" aria-label="백업 파일"><button class="btn ghost" data-act="t-import">불러오기</button></section></main>`;
   }
   function panel() {
     const S = T.S, v = pub(), ph = PHASES[S.phase], nl = nextLabel();
     return `<header class="tbar"><div><small>방 코드</small><b class="rc">${T.code}</b></div>
-        <span class="net ${T.relays ? 'ok' : ''}" title="중계 서버 연결 상태">${T.relays ? `연결됨 ${T.relays}/${Net.relayCount}` : '연결 중…'}</span>
+        <button class="net ${T.relays ? 'ok' : ''}" data-act="t-net" title="눌러서 연결 상태 보기">${T.relays ? `연결됨 ${T.relays}/${Net.relayCount}` : '연결 중…'}</button>
         <button class="btn sm" data-act="t-board">전광판 열기</button><button class="btn ghost sm" data-act="t-link">학생 주소 복사</button><button class="btn ghost sm" data-act="t-qr">QR 크게</button>
         <button class="btn sm ${T.show ? 'red' : 'ghost'}" data-act="t-show">${T.show ? '비밀 숨기기' : '비밀 보기'}</button></header>
       ${T.show ? '<p class="lost">지금 남은 체력과 고른 무기가 보여요. 이 화면을 TV나 빔으로 띄우지 마세요!</p>' : ''}
       <main class="tmain"><section class="card ctrl"><div class="ph"><small>${S.round ? S.round + '라운드' : '준비'}</small><h2>${ph[0]}</h2></div>
         <div class="tm"><span class="timer" data-timer hidden></span>${S.timer.total ? `<button class="btn ghost sm" data-act="t-pause">${S.timer.running ? '멈춤' : '계속'}</button><button class="btn ghost sm" data-act="t-more">+1분</button>` : ''}</div>
         <p>${GUIDE[S.phase]}</p>
-        <div class="row">${nl ? `<button class="btn big" data-act="t-next">${nl} ▶</button>` : ''}<button class="btn ghost" data-act="t-undo" ${T.hist.length ? '' : 'disabled'}>되돌리기</button>
+        <div class="row">${nl ? `<button class="btn big" data-act="t-next">${nl} ▶</button>` : '<button class="btn big" data-act="t-again">같은 팀으로 한 판 더 ▶</button>'}<button class="btn ghost" data-act="t-undo" ${T.hist.length ? '' : 'disabled'}>되돌리기</button>
         ${S.phase === 'attack' ? `<label class="ck"><input type="checkbox" data-act="t-auto" ${T.auto ? 'checked' : ''}> 5초마다 자동으로 진행</label>` : ''}</div>
         ${S.phase === 'pick' ? `<p>제출 <b>${S.players.length - missing().length} / ${S.players.length}</b>${missing().length ? ` · 기다리는 팀: ${missing().map(p => esc(p.name)).join(', ')}` : ' · 모두 냈어요!'}</p>` : ''}
         ${S.phase === 'attack' ? `<div class="last">${UI.lastText(v)}</div>` : ''}</section>
@@ -164,7 +168,7 @@
       ${S.order.length && S.phase !== 'end' ? UI.card('공격 순서', UI.order(v)) : ''}
       <section class="card"><div class="seg"><button data-act="t-tab" data-t="secret" class="${T.tab === 'secret' ? 'on' : ''}">딜러 기록 (비밀)</button><button data-act="t-tab" data-t="log" class="${T.tab === 'log' ? 'on' : ''}">공개 기록</button></div>
         ${T.tab === 'log' ? UI.logs(v) : T.show || S.phase === 'end' ? UI.replay(S.secret.slice().reverse()) : `<p class="mut">${icon('lock')} '비밀 보기'를 누르면 누가 무엇으로 공격했는지, 체력이 어떻게 바뀌었는지 볼 수 있어요.</p>`}</section>
-      <section class="card"><h3>관리</h3><div class="row"><button class="btn ghost" data-act="t-backup">백업 파일 받기</button>${S.round && S.phase !== 'end' ? '<button class="btn ghost" data-act="t-finish">지금 점수로 끝내기</button>' : ''}<button class="btn ghost" data-act="t-new">새 게임 만들기</button></div><p class="mut">게임은 이 브라우저에 저장돼요. 새로고침하거나 껐다 켜도 이어서 할 수 있어요. 게임하는 동안 이 탭은 닫지 마세요.</p></section></main>`;
+      <section class="card"><h3>관리</h3><div class="row"><button class="btn ghost" data-act="t-backup">백업 파일 받기</button>${S.round && S.phase !== 'end' ? '<button class="btn ghost" data-act="t-finish">지금 점수로 끝내기</button><button class="btn ghost" data-act="t-again">처음부터 다시 (팀은 그대로)</button>' : ''}<button class="btn ghost" data-act="t-new">새 방 만들기</button></div><p class="mut">게임은 이 브라우저에 저장돼요. 새로고침하거나 껐다 켜도 이어서 할 수 있어요. 게임하는 동안 이 탭은 닫지 마세요.</p></section></main>`;
   }
   function secretField(f) {
     const m = T.S.fields[f], b = T.S.bombs.filter(x => x.f === f);
@@ -176,7 +180,7 @@
     return `<section class="card wide2"><h3>팀 ${S.players.length} / ${Engine.MAX_TEAMS}</h3>${S.players.length ? `<div class="tw"><table><thead><tr><th>팀</th><th>접속</th><th>승점</th><th>비밀번호</th>${T.show ? '<th>가진 카드</th>' : ''}${T.show && (S.phase === 'pick' || S.phase === 'attack') ? '<th>고른 것</th>' : ''}<th></th></tr></thead><tbody>${S.players.map(p => {
       const g = S.alliances.findIndex(a => a.includes(p.id)), on = v.players.find(x => x.id === p.id).on, k = S.picks[p.id];
       return `<tr><td>${tag(v, p.id)}${g >= 0 ? `<span class="ally g${g}">동맹 ${g + 1}</span>` : ''}</td><td>${p.bot ? '컴퓨터' : on ? `<span class="on">${on}대</span>` : '<span class="off">없음</span>'}</td><td><b>${p.score}</b></td><td>${p.bot ? '-' : p.pin}</td>${T.show ? `<td>${icon('dagger')}${TRADABLE.filter(c => p.cards[c]).map(c => icon(c) + (p.cards[c] > 1 ? p.cards[c] : '')).join('')}${p.piece ? icon('piece') + p.piece : ''}</td>` : ''}${T.show && (S.phase === 'pick' || S.phase === 'attack') ? `<td>${k ? icon(k.weapon) + ' 전장 ' + k.fields.map(f => f + 1).join('·') + (k.swapTo ? ` ${icon('swap')}${k.swapTo}` : '') : '-'}</td>` : ''}
-        <td class="ops">${S.phase === 'pick' ? `<button class="btn sm ${k ? 'ghost' : ''}" data-act="t-pick" data-id="${p.id}">${k ? '바꾸기' : '대신 내기'}</button>` : ''}${S.round ? `<button class="btn ghost sm" data-act="t-edit" data-id="${p.id}">고치기</button>` : ''}${pre ? `<button class="btn ghost sm" data-act="t-kick" data-id="${p.id}">빼기</button>` : ''}</td></tr>`;
+        <td class="ops">${S.phase === 'pick' ? `<button class="btn sm ${k ? 'ghost' : ''}" data-act="t-pick" data-id="${p.id}">${k ? '바꾸기' : '대신 내기'}</button>` : ''}<button class="btn ghost sm" data-act="t-edit" data-id="${p.id}">고치기</button>${pre ? `<button class="btn ghost sm" data-act="t-kick" data-id="${p.id}">빼기</button>` : ''}</td></tr>`;
     }).join('')}</tbody></table></div>` : '<p class="mut">아직 들어온 팀이 없어요.</p>'}
       ${pre && S.players.length < Engine.MAX_TEAMS ? '<div class="row"><button class="btn ghost sm" data-act="t-add">기기 없는 팀 추가</button><button class="btn ghost sm" data-act="t-bot">컴퓨터 팀 추가 (연습용)</button></div>' : ''}</section>`;
   }
@@ -212,6 +216,12 @@
       await open(d);
     },
     't-next': () => next(),
+    't-again': async () => {
+      const end = T.S.phase === 'end';
+      if (!(await UI.confirm(end ? '같은 팀으로 한 판 더 할까요?' : '처음부터 다시 할까요?', '팀과 연결된 기기는 그대로 두고 승점, 카드, 동맹, 몬스터를 모두 처음으로 돌려요.', end ? '한 판 더' : '처음부터'))) return;
+      T.auto = false; mutate(S => Engine.rematch(S)); window.scrollTo(0, 0);
+    },
+    't-net': () => UI.dialog(`<h3>연결 상태</h3><p>선생님과 학생 기기가 <b>한 곳이라도 함께</b> 연결되면 게임을 할 수 있어요.</p><ul class="log" id="relays">${relayList()}</ul><p class="mut">모두 안 되면 학교 방화벽이 막은 것일 수 있어요. 다른 와이파이나 휴대폰 핫스팟으로 바꿔 보세요.</p>`, [['', '닫기']]),
     't-undo': async () => {
       if (!T.hist.length) return;
       if (!(await UI.confirm('한 단계 되돌릴까요?', '마지막으로 진행하기 전으로 돌아가요. 그 뒤에 학생들이 한 행동도 함께 취소돼요.', '되돌리기'))) return;
@@ -245,11 +255,14 @@
       mutate(s => Engine.submitPick(s, p.id, k)); toast(p.name + ' 팀 것을 냈어요.');
     },
     't-edit': async b => {
-      const p = Engine.get(T.S, b.dataset.id), num = (id, name, val) => `<label>${name}<input type="number" min="0" id="e-${id}" value="${val}"></label>`;
-      const r = await UI.dialog(`<h3>${esc(p.name)} 팀 고치기</h3><p class="mut">실수를 바로잡을 때만 써 주세요.</p><div class="grid3">${num('score', '승점', p.score)}${num('piece', '피스', p.piece)}${TRADABLE.map(c => num(c, cardName(c), p.cards[c])).join('')}</div>`, [['', '취소', 'ghost'], ['ok', '저장']]);
+      const p = Engine.get(T.S, b.dataset.id), was = Object.assign({ score: p.score, piece: p.piece }, p.cards);
+      const num = (id, name) => `<label>${name}<input type="number" min="0" id="e-${id}" value="${was[id]}"></label>`;
+      const r = await UI.dialog(`<h3>${esc(p.name)} 팀 고치기</h3><p class="mut">실수를 바로잡을 때만 써 주세요.</p><div class="grid2"><label>팀 이름<input id="e-name" type="text" maxlength="10" value="${esc(p.name)}"></label><label>비밀번호<input id="e-pin" inputmode="numeric" maxlength="4" value="${p.pin}"></label></div>${T.S.round ? `<div class="grid3">${num('score', '승점')}${num('piece', '피스')}${TRADABLE.map(c => num(c, cardName(c))).join('')}</div>` : ''}`, [['', '취소', 'ghost'], ['ok', '저장']]);
       if (!r) return;
-      const val = id => parseInt($('#e-' + id).value, 10), cards = {}; TRADABLE.forEach(c => { cards[c] = val(c); });
-      const d = { score: val('score'), piece: val('piece'), cards };
+      // 창을 열어 둔 사이 바뀐 것을 덮어쓰지 않게, 선생님이 실제로 고친 칸만 반영한다
+      const val = id => { const e = $('#e-' + id), n = e ? parseInt(e.value, 10) : NaN; return n === was[id] ? undefined : n; }, cards = {};
+      TRADABLE.forEach(c => { cards[c] = val(c); });
+      const d = { name: $('#e-name').value, pin: $('#e-pin').value.trim(), score: val('score'), piece: val('piece'), cards };
       mutate(S => Engine.adjust(S, p.id, d));
     },
     't-backup': download,
@@ -265,7 +278,7 @@
   window.Teacher = { enter() { Object.assign(App.acts, A); App.root(); draw(); }, leave() {} };
 
   /* ================= 전광판 ================= */
-  const B = { d: null, seen: null, sound: false, url: '', qr: '', rang: false };
+  const B = { d: null, seen: null, sound: false, url: '', qr: '', rang: false, late: false, net: null, code: '' };
   let ac;
   function beep(notes) {
     if (!B.sound) return;
@@ -281,10 +294,28 @@
     miss: [[160, 0, .25, 'sawtooth'], [120, .12, .3, 'sawtooth']],
     phase: [[659, 0, .2], [880, .15, .4]], time: [[880, 0, .2], [880, .3, .2], [880, .6, .5]],
   };
+  /* 다른 컴퓨터(TV에 연결된 것 등)에서 열 때: 방 코드로 들어와 공개 정보만 받는다 */
+  function unwatch() { if (B.net) { B.net.close(); B.net = null; } B.code = ''; try { sessionStorage.removeItem('hwm-board'); } catch (e) { /* 무시 */ } }
+  async function watch(code) {
+    unwatch(); B.code = code; B.d = null; drawBoard();
+    try { sessionStorage.setItem('hwm-board', code); } catch (e) { /* 무시 */ }
+    const net = B.net = new Net.Client(code, await Net.newKeys(), {
+      status() {}, heard() {},
+      bye: () => { unwatch(); B.d = null; drawBoard(); toast('선생님이 방을 닫았어요.', true); },
+      view: v => { if (B.net === net) onBoard({ v: v.pub, code, url: joinUrl(code) }); },
+    });
+    await net.start();
+    if (B.net !== net) net.close();
+  }
+  const cheat = () => `<div class="cheat">${Object.keys(WEAPONS).map(w => `<span>${icon(w)}${WEAPONS[w].name}<b>${WEAPONS[w].atk}</b></span>`).join('')}<span class="seq">계산 순서 ${['ice', 'dagger', 'bomb', 'poison'].map(x => icon(x)).join('▸')}</span></div>`;
   function drawBoard() {
     if (location.hash !== '#board') return;
     const d = B.d;
-    if (!d) { mount(App.app, '<main class="narrow"><section class="card center"><h3>교사용 화면을 기다리는 중…</h3><p>이 전광판은 교사용 화면의 <b>전광판 열기</b> 버튼으로, 같은 컴퓨터와 같은 브라우저에서 열어야 해요.</p></section></main>'); return; }
+    if (!d) {
+      mount(App.app, `<main class="narrow">${top('전광판')}${B.code ? `<section class="card center"><h3>방 ${esc(B.code)} 찾는 중…</h3><p>교사용 화면이 켜져 있는지 확인해 주세요.</p><button class="btn ghost" data-act="b-exit">다른 코드 넣기</button></section>`
+        : `<section class="card center"><h3>교사용 화면을 기다리는 중…</h3><p>교사용 화면의 <b>전광판 열기</b> 버튼을 누르면 바로 나와요.</p></section>${B.late ? '<form class="card center" data-submit="b-code"><h3>TV가 다른 컴퓨터에 연결되어 있나요?</h3><p>방 코드를 넣으면 이 컴퓨터를 전광판으로 쓸 수 있어요. 공개된 정보만 나와요.</p><input id="bcode" class="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000" aria-label="방 코드"><button class="btn big">전광판 열기</button></form>' : ''}`}</main>`);
+      return;
+    }
     const v = d.v, ph = PHASES[v.phase];
     let main, side;
     if (v.phase === 'lobby') {
@@ -292,13 +323,13 @@
       main = `<div class="join"><div class="qr">${B.qr}</div><div><p>QR 코드를 찍거나<br>학생용 메뉴에서 방 코드를 넣어요</p><div class="rcbig">${d.code}</div><p class="url">${esc(d.url.replace(/^https?:\/\//, '').replace(/\?.*/, ''))}</p></div></div>`;
       side = UI.card(`들어온 팀 ${v.players.length}`, UI.scores(v));
     } else if (v.phase === 'end') { main = `<div class="card grow">${UI.result(v)}</div>`; side = UI.card('쓰러진 몬스터', UI.kills(v)); } else if (v.phase === 'alliance') {
-      main = `<div class="card grow"><h3>동맹을 맺을 시간!</h3><div class="allies">${v.alliances.map((a, i) => `<div class="allyrow g${i}">${a.map(m => tag(v, m)).join(icon('chain'))}</div>`).join('') || '<p class="mut">아직 맺어진 동맹이 없어요</p>'}</div><p>게임이 끝나면 동맹끼리 승점을 더해서 똑같이 나눠요. 신중하게 고르기!</p></div>`;
+      main = `<div class="card grow"><h3>동맹을 맺을 시간!</h3>${UI.ALLY}<div class="allies">${v.alliances.map((a, i) => `<div class="allyrow g${i}">${a.map(m => tag(v, m)).join(icon('chain'))}</div>`).join('') || '<p class="mut">아직 맺어진 동맹이 없어요</p>'}</div></div>`;
       side = UI.card('모든 팀', UI.scores(v));
     } else {
-      main = `${UI.fields(v)}${UI.queue(v)}${v.phase === 'attack' && v.last ? `<div class="card lastb" data-n="${v.last.n}">${UI.lastText(v)}</div>` : `<div class="card lastb">${v.phase === 'order' && v.tie ? `<p>${v.round === 1 ? '승점이 같은 팀은 공을 뽑아서 정했어요!' : '승점이 같은 팀은 지난 라운드에 먼저 공격한 팀이 뒤로 갔어요.'}</p>` : v.phase === 'pick' ? `<p>제출한 팀 <b class="hot">${v.players.filter(p => p.done).length} / ${v.players.length}</b> · 무엇을 냈는지는 비밀!</p>` : v.phase === 'attack' ? `<p>${v.swapped ? '순서 바꾸기 때문에 공격 순서가 바뀌었어요! ' : ''}이제 공격이 시작돼요!</p>` : '<p>같은 동맹에게만 줄 수 있고, 적어도 1점은 남겨야 해요.</p>'}</div>`}`;
+      main = `${UI.fields(v)}${UI.queue(v)}${v.phase === 'attack' && v.last ? `<div class="card lastb" data-k="e${v.last.n}">${UI.lastText(v)}</div>` : `<div class="card lastb">${v.phase === 'order' && v.tie ? `<p>${v.round === 1 ? '승점이 같은 팀은 공을 뽑아서 정했어요!' : '승점이 같은 팀은 지난 라운드에 먼저 공격한 팀이 뒤로 갔어요.'}</p>` : v.phase === 'pick' ? `<p>제출한 팀 <b class="hot">${v.players.filter(p => p.done).length} / ${v.players.length}</b> · 무엇을 냈는지는 비밀!</p>` : v.phase === 'attack' ? `<p>${v.swapped ? '순서 바꾸기 때문에 공격 순서가 바뀌었어요! ' : ''}이제 공격이 시작돼요!</p>` : v.phase === 'order' ? '<p>승점이 높은 팀부터 공격해요.</p>' : '<p>같은 동맹에게만 줄 수 있고, 적어도 1점은 남겨야 해요.</p>'}${cheat()}</div>`}`;
       side = v.order.length ? UI.card('공격 순서', UI.order(v)) : UI.card('승점', UI.scores(v));
     }
-    mount(App.app, `<div class="board"><header><span class="pill">${v.round ? v.round + '라운드' : '핼러윈 몬스터'}</span><h1>${ph[0]}</h1><p>${ph[1]}</p><span class="timer" data-timer hidden></span></header><div class="bmain">${main}</div><aside>${side}</aside><footer><button class="btn ghost sm" data-act="b-snd">${B.sound ? '소리 끄기' : '소리 켜기'}</button><button class="btn ghost sm" data-act="b-full">전체 화면</button><span class="ticker">${v.log.length ? esc(v.log[v.log.length - 1].text) : ''}</span>${d.next ? `<button class="btn" data-act="b-next">${d.next} ▶</button>` : ''}</footer></div>`);
+    mount(App.app, `<div class="board" data-k="board"><header><span class="pill">${v.round ? v.round + '라운드' : '핼러윈 몬스터'}</span><h1>${ph[0]}</h1><p>${ph[1]}</p><span class="timer" data-timer hidden></span></header><div class="bmain">${main}</div><aside>${side}</aside><footer><button class="btn ghost sm" data-act="b-snd">${B.sound ? '소리 끄기' : '소리 켜기'}</button><button class="btn ghost sm" data-act="b-full">전체 화면</button><span class="ticker">${v.log.length ? esc(v.log[v.log.length - 1].text) : ''}</span>${d.next ? `<button class="btn" data-act="b-next">${d.next} ▶</button>` : ''}</footer></div>`);
     UI.tick();
   }
   function onBoard(d) {
@@ -311,21 +342,26 @@
     drawBoard();
   }
   const BA = {
+    'b-code': () => { const c = $('#bcode').value.trim(); if (!/^\d{6}$/.test(c)) throw new Error('방 코드는 숫자 6자리예요.'); return watch(c); },
+    'b-exit': () => { unwatch(); drawBoard(); },
     'b-snd': () => { B.sound = !B.sound; beep(SND.phase); drawBoard(); },
     'b-full': () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); },
     'b-next': async () => { if (B.d.miss && !(await UI.confirm(`아직 ${B.d.miss}팀이 안 냈어요`, '안 낸 팀은 무작위 전장을 단검으로 자동 공격해요.', '공격 시작'))) return; bc.postMessage({ cmd: 'next' }); },
   };
   window.Board = {
     enter() {
-      Object.assign(App.acts, BA); App.root(); drawBoard();
-      if (!bc) return;
+      Object.assign(App.acts, BA); App.root(); B.late = !bc; drawBoard(); awake();
+      let saved = ''; try { saved = sessionStorage.getItem('hwm-board') || ''; } catch (e) { /* 무시 */ }
+      if (/^\d{6}$/.test(saved) && !B.net) watch(saved);
+      setTimeout(() => { B.late = true; drawBoard(); }, 1200);
       if (!B.on) {
-        B.on = e => { if (location.hash === '#board') onBoard(e.data); }; bc.addEventListener('message', B.on);
+        B.on = e => { if (location.hash === '#board' && !B.net) onBoard(e.data); }; if (bc) bc.addEventListener('message', B.on);
+        // 발표용 리모컨이나 화살표 키로 공격을 한 팀씩 넘긴다
+        document.addEventListener('keydown', e => { if (location.hash === '#board' && (e.key === 'PageDown' || e.key === 'ArrowRight') && !e.repeat && B.d && B.d.next && B.d.v.phase === 'attack') { e.preventDefault(); BA['b-next'](); } });
         setInterval(() => { if (location.hash === '#board' && B.d && B.d.v.timer.running && !B.rang && UI.leftNow() <= 0) { B.rang = true; beep(SND.time); } }, 500);
       }
-      bc.postMessage({ cmd: 'hello' });
-      if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
+      if (bc) bc.postMessage({ cmd: 'hello' });
     },
-    leave() {},
+    leave() { if (B.net) { B.net.close(); B.net = null; B.d = null; B.code = ''; } },
   };
 })();

@@ -19,7 +19,7 @@
   const Home = {
     enter() {
       mount(App.root(), `<main class="home-wrap"><div class="title"><span class="pill">우리 반 두뇌 서바이벌</span><h1>핼러윈 몬스터</h1><p>몬스터를 쓰러뜨리고 승점을 모으는 게임</p></div>
-        <nav class="menu"><a class="btn big" href="#student">학생용</a><a class="btn big purple" href="#teacher">교사용</a><a class="btn ghost" href="#rules">규칙과 OX 퀴즈</a></nav></main>`);
+        <nav class="menu"><a class="btn big" href="#student">학생용</a><a class="btn big purple" href="#teacher">교사용</a><div class="row"><a class="btn ghost" href="#rules">규칙과 OX 퀴즈</a><a class="btn ghost" href="#board">전광판</a></div></nav></main>`);
     },
   };
   const Rules = {
