@@ -320,7 +320,7 @@
     let main, side;
     if (v.phase === 'lobby') {
       if (B.url !== d.url) { B.url = d.url; B.qr = qr(d.url); }
-      main = `<div class="join"><div class="qr">${B.qr}</div><div><p>QR 코드를 찍거나<br>학생용 메뉴에서 방 코드를 넣어요</p><div class="rcbig">${d.code}</div><p class="url">${esc(d.url.replace(/^https?:\/\//, '').replace(/\?.*/, ''))}</p></div></div>`;
+      main = `<div class="join"><div class="qr">${B.qr}</div><div><p>QR 코드를 찍거나<br>학생용 메뉴에서 방 코드를 넣어요</p><div class="rcbig">${d.code}</div><p class="url">${esc(d.url.replace(/^https?:\/\//, '').replace(/\?.*/, '')).replace(/[^/]+\/?/g, '<span>$&</span><wbr>')}</p></div></div>`;
       side = UI.card(`들어온 팀 ${v.players.length}`, UI.scores(v));
     } else if (v.phase === 'end') { main = `<div class="card grow">${UI.result(v)}</div>`; side = UI.card('쓰러진 몬스터', UI.kills(v)); } else if (v.phase === 'alliance') {
       main = `<div class="card grow"><h3>동맹을 맺을 시간!</h3>${UI.ALLY}<div class="allies">${v.alliances.map((a, i) => `<div class="allyrow g${i}">${a.map(m => tag(v, m)).join(icon('chain'))}</div>`).join('') || '<p class="mut">아직 맺어진 동맹이 없어요</p>'}</div></div>`;

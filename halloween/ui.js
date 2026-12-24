@@ -101,7 +101,7 @@
     if (!L) return '';
     const head = `<div class="turnline">${L.turn + 1}번째 ${tag(pub, L.pid)} 공격!</div>`;
     if (!L.kills.length) return head + '<p class="hushed">아무 몬스터도 쓰러지지 않았어요…</p>';
-    return head + L.kills.map((k, i) => `<div class="killcard" data-k="e${L.n}-${i}"><div class="boom"><img src="img/m${k.mid}.webp" alt=""></div><div><b>${MONSTERS[k.mid].name}</b> 쓰러짐!<br>${tag(pub, k.by)} 획득<div class="gain">+${MONSTERS[k.mid].hp}점 ${loot(k.mid)}</div>${k.enter ? `<small>전장 ${k.f + 1}에 ${MONSTERS[k.enter].name} 등장!</small>` : ''}</div></div>`).join('');
+    return head + `<div class="killrow${L.kills.length > 1 ? ' many' : ''}">` + L.kills.map((k, i) => `<div class="killcard" data-k="e${L.n}-${i}"><div class="boom"><img src="img/m${k.mid}.webp" alt=""></div><div><div class="fell"><b>${MONSTERS[k.mid].name}</b> 쓰러짐!</div><div class="got">${tag(pub, k.by)} <span>획득</span><div class="gain">+${MONSTERS[k.mid].hp}점 ${loot(k.mid)}</div></div>${k.enter ? `<small>전장 ${k.f + 1}에 ${MONSTERS[k.enter].name} 등장!</small>` : ''}</div></div>`).join('') + '</div>';
   }
   function result(pub) {
     const R = pub.result;
