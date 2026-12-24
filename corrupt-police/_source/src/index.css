@@ -1,0 +1,328 @@
+@import 'tailwindcss';
+@import '@fontsource/black-han-sans/index.css';
+@import '@fontsource-variable/noto-sans-kr/index.css';
+
+/*
+ * 색과 모양은 서울 지하철 안내 표지에서 가져왔다.
+ * 노란 출구 표지, 흰 역명판, 검은 안내띠.
+ */
+/* 노선도와 할 일 칸을 나란히 놓을 만큼 넓은 가로 화면 */
+@custom-variant side (@media (min-width: 820px) and (orientation: landscape));
+
+@theme {
+  --font-sans: 'Noto Sans KR Variable', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-sign: 'Black Han Sans', 'Noto Sans KR Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+
+  --color-ink: #16181d;
+  --color-soft: #555e6b;
+  --color-edge: #cdd4dc;
+  --color-tile: #e9edf1;
+  --color-paper: #ffffff;
+  --color-exit: #ffd400;
+  --color-navy: #17398f;
+  --color-alert: #c81e2b;
+  --color-ok: #14733c;
+  --color-river: #cfe5f3;
+
+  --color-team-red: #d42a30;
+  --color-team-blue: #2160e0;
+  --color-team-green: #15803d;
+  --color-team-purple: #7b35d0;
+
+  --shadow-sign: 0 2px 0 rgb(22 24 29 / 0.16), 0 10px 28px rgb(22 24 29 / 0.1);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  /* 교실 TV: 화면이 크면 모든 것이 함께 커진다 */
+  html.tv {
+    font-size: clamp(9px, min(1.25vw, 2.22vh), 60px);
+  }
+  body {
+    background: var(--color-tile);
+    color: var(--color-ink);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  a {
+    touch-action: manipulation;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-navy);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 text-[17px] leading-tight font-bold transition-[transform,background-color,opacity] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:active:translate-y-0;
+  }
+  .btn-go {
+    @apply bg-exit text-ink shadow-[inset_0_-3px_0_rgb(22_24_29/0.22)] hover:bg-[#ffdc33];
+  }
+  .btn-dark {
+    @apply bg-ink text-white hover:bg-[#2a2e36];
+  }
+  .btn-line {
+    @apply border-2 border-edge bg-white text-ink hover:border-ink/40;
+  }
+  .btn-navy {
+    @apply bg-navy text-white hover:bg-[#1f47ac];
+  }
+  .btn-alert {
+    @apply bg-alert text-white hover:bg-[#dd2c39];
+  }
+  .btn-small {
+    @apply min-h-10 px-3 text-[15px];
+  }
+  .board-card {
+    @apply rounded-xl bg-paper shadow-sign;
+  }
+  .field {
+    @apply min-h-12 w-full rounded-lg border-2 border-edge bg-white px-3 text-[17px] text-ink placeholder:text-soft/70 focus:border-ink focus:outline-none;
+  }
+}
+
+/* 폴리스 라인 */
+.tape {
+  background: var(--color-exit);
+  color: var(--color-ink);
+  font-family: var(--font-sign);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.tape-edge {
+  background: repeating-linear-gradient(-45deg, var(--color-ink) 0 14px, var(--color-exit) 14px 28px);
+}
+
+/* 길게 눌러 보는 카드: 글자 선택이나 돋보기, 메뉴가 뜨지 않게 한다 */
+.press {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* ───── 노선도 ───── */
+.board {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.board.dragging {
+  cursor: grabbing;
+}
+.board.still {
+  cursor: default;
+  touch-action: auto;
+}
+.board text {
+  font-family: var(--font-sans);
+}
+.board .halo {
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-linejoin: round;
+}
+.board .labels-far,
+.board .labels-mid {
+  display: none;
+}
+.board:is([data-zoom='far'], [data-zoom='mid']) :is(.labels-near, .tokens-near) {
+  display: none;
+}
+.board:is([data-zoom='far'], [data-zoom='mid']) .labels-far,
+.board[data-zoom='mid'] .labels-mid {
+  display: block;
+}
+.board[data-zoom='near'] .tokens-far {
+  display: none;
+}
+/* 확대·축소와 관계없이 화면에서 같은 크기로 보이는 표시 */
+.board .fixed-size {
+  transform: scale(var(--u, 1));
+}
+.board .reach {
+  animation: reach 1.4s ease-in-out infinite;
+}
+@keyframes reach {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+.pop-in {
+  animation: pop-in 0.22s ease-out both;
+}
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(-12deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-6deg);
+  }
+  100% {
+    transform: scale(1) rotate(-6deg);
+  }
+}
+.stamp {
+  animation: stamp 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ───── 첫 화면 ───── */
+.landing {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+}
+/* 좁은 화면: 위쪽에 노선도 그림, 아래쪽에 글 */
+.landing-picture {
+  position: relative;
+  min-height: 132px;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+.landing-picture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0) 62%, #fff);
+}
+.landing-map {
+  position: absolute;
+  top: calc(50% - 470px);
+  left: calc(50% - 700px);
+  width: 1500px;
+  height: 924px;
+}
+/* 넓은 화면: 오른쪽에 크게 */
+@media (min-width: 1024px) {
+  .landing-picture {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .landing-picture::after {
+    background: linear-gradient(90deg, #fff 0 34%, rgb(255 255 255 / 0.86) 46%, rgb(255 255 255 / 0) 62%);
+  }
+  .landing-map {
+    top: -4%;
+    right: -300px;
+    left: auto;
+  }
+}
+@media (min-width: 1500px) {
+  .landing-picture::after {
+    background: linear-gradient(90deg, #fff 0 25%, rgb(255 255 255 / 0.86) 34%, rgb(255 255 255 / 0) 48%);
+  }
+  .landing-map {
+    right: -160px;
+    width: 1900px;
+    height: 1170px;
+  }
+}
+
+/* ───── 입장권: 노란 종이 승차권 모양 ───── */
+.ticket {
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 0 100px, transparent 11px, var(--color-exit) 11.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 100px, transparent 11px, var(--color-exit) 11.5px) right / 51% 100% no-repeat;
+}
+.ticket-stripe {
+  height: 14px;
+  background: #5d4a37;
+}
+
+/* ───── 게임 화면 ───── */
+.game {
+  display: grid;
+  height: 100dvh;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.stage {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) clamp(350px, 32vw, 430px);
+}
+.panel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--color-tile);
+}
+/* 좁거나 세로로 세운 화면: 위에 노선도, 아래에 할 일 */
+@media (max-width: 819.98px), (orientation: portrait) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 43fr) minmax(0, 57fr);
+  }
+  .stage.wide-map {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .stage.no-map {
+    grid-template-rows: 0 minmax(0, 1fr);
+  }
+  .panel {
+    box-shadow: 0 -6px 20px rgb(22 24 29 / 0.14);
+    z-index: 1;
+  }
+}
+/* 세로로 세운 태블릿은 노선도를 더 크게 */
+@media (min-width: 700px) and (orientation: portrait) {
+  .stage:not(.wide-map, .no-map) {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+/* 키가 작은 휴대폰은 할 일 칸을 더 크게 */
+@media (max-width: 819.98px) and (max-height: 700px) {
+  .stage:not(.wide-map, .no-map) {
+    grid-template-rows: minmax(0, 34fr) minmax(0, 66fr);
+  }
+}
