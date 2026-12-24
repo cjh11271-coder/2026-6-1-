@@ -53,9 +53,33 @@
   }
   const unseal = async (key, m) => JSON.parse(dec.decode(await C.decrypt({ name: 'AES-GCM', iv: un64(m.v) }, key, un64(m.c))));
 
+  /* 가려진 탭에서도 느려지지 않는 타이머. 전체 화면 전광판에 교사용 창이 가려지면 보통 타이머는 1초 넘게 늦어진다.
+     보통 타이머와 워커 타이머를 함께 걸고 먼저 울린 쪽을 쓴다. 휴대폰이 워커를 멈춰 버려도 끊기지 않는다. */
+  let worker, lastId = 0; const due = {};
+  /** setTimeout처럼 한 번. 취소하는 함수를 돌려준다 */
+  function later(ms, fn) {
+    if (worker === undefined) {
+      try {
+        worker = new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data[0]),e.data[1])'], { type: 'text/javascript' })));
+        worker.onmessage = e => { if (due[e.data]) due[e.data](); };
+      } catch (e) { worker = null; }
+    }
+    const id = ++lastId, stop = () => { clearTimeout(t); delete due[id]; }, go = () => { if (due[id]) { stop(); fn(); } }, t = setTimeout(go, ms);
+    due[id] = go; if (worker) worker.postMessage([id, ms]);
+    return stop;
+  }
+  /** setInterval처럼 되풀이 */
+  function every(ms, fn) {
+    let on = true, stop;
+    const go = () => { stop = later(ms, () => { if (on) { go(); fn(); } }); };
+    go(); return () => { on = false; stop(); };
+  }
+
+  /* 한꺼번에 30개까지는 바로, 그다음은 1초에 60개씩 보낸다. 1초에 100개를 넘기면 끊어 버리는 중계 서버가 있다. */
+  const BURST = 30, RATE = 60;
   class Relay {
     constructor(topics, onMessage, onStatus) {
-      this.topics = topics; this.onMessage = onMessage; this.onStatus = onStatus;
+      this.topics = topics; this.onMessage = onMessage; this.onStatus = onStatus; this.q = []; this.left = BURST; this.at = Date.now();
       this.seen = new Set(); this.up = new Set(); this.closed = false; this.clients = [];
       relays.forEach((r, i) => this.open(i));
     }
@@ -74,9 +98,12 @@
         if (!this.closed) this.onMessage(topic, m);
       });
     }
-    pub(topic, msg) {
-      const s = JSON.stringify(Object.assign({ i: randId() }, msg));
-      this.clients.forEach(c => { if (c.connected) c.publish(topic, s, { qos: 0 }); });
+    pub(topic, msg) { this.q.push([topic, JSON.stringify(Object.assign({ i: randId() }, msg))]); this.flow(); }
+    flow() {
+      const n = Date.now(); this.left = Math.min(BURST, this.left + Math.max(0, n - this.at) * RATE / 1000); this.at = n;
+      for (; this.q.length && this.left >= 1; this.left--) { const m = this.q.shift(); this.clients.forEach(c => { if (c.connected) c.publish(m[0], m[1], { qos: 0 }); }); }
+      if (this.q.length) { if (!this.ft) this.ft = later(40, () => { this.ft = null; this.flow(); }); }
+      else if (this.closed) this.clients.forEach(c => c.end());
     }
     list() { return relays.map((r, i) => ({ name: r.name, up: this.up.has(i) })); }
     /** 끊긴 줄 모르고 붙들고 있는 연결을 버리고 새로 맺는다. (옛 연결이 닫히기를 기다리면 40초도 넘게 걸린다) */
@@ -86,22 +113,8 @@
       old.forEach((c, i) => { this.open(i); c.end(true); });
       this.onStatus(0);
     }
-    /** soft: 마지막으로 보낸 것이 나간 다음 닫는다 */
-    close(soft) { this.closed = true; this.clients.forEach(c => c.end(!soft)); }
-  }
-
-  /** 브라우저 탭이 가려져도 느려지지 않는 타이머 */
-  let worker = null; const ticks = [];
-  function every(ms, fn) {
-    if (!worker) {
-      try {
-        worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)'], { type: 'text/javascript' })));
-        worker.onmessage = () => { const n = Date.now(); ticks.forEach(t => { if (n >= t.at) { t.at = n + t.ms; t.fn(); } }); };
-      } catch (e) { worker = { none: 1 }; }
-    }
-    if (worker.none) { const id = setInterval(fn, ms); return () => clearInterval(id); }
-    const t = { ms, fn, at: Date.now() + ms }; ticks.push(t);
-    return () => { const i = ticks.indexOf(t); if (i >= 0) ticks.splice(i, 1); };
+    /** soft: 남은 것을 다 보낸 다음 닫는다 */
+    close(soft) { this.closed = true; if (soft) this.flow(); else { this.q = []; this.clients.forEach(c => c.end(true)); } }
   }
 
   /** 선생님 쪽. api: { pub()→공개 정보, me(pid)→그 팀만 볼 내용, act(devId, a, pid)→{pid?} 또는 Error, changed() } */
@@ -118,7 +131,7 @@
         const n = Date.now(); if (n - last > 20000) this.relay.renew(); last = n; this.beacon();
       }), every(1000, () => { // 받았다는 답이 없는 기기에는 다시 보낸다
         const n = Date.now();
-        for (const id in this.live) { const L = this.live[id]; if (L.got !== L.sent && n - L.at > 1500 && n - L.seen < 15000) this.send(id, true); }
+        for (const id in this.live) { const L = this.live[id]; if (L.got !== L.sent && n - L.at > 2500 && n - L.seen < 15000) this.send(id, true); }
       }), every(5000, () => this.onStatus(this.count))];
       return this;
     }
@@ -138,7 +151,11 @@
     async handle(m) {
       try {
         if (!this.relay) return;
-        if (m.k) { await unseal(this.room.key, m); this.beacon(); return; } // 방을 찾는 기기에게 바로 대답
+        if (m.k) { // 방을 찾는 기기에게 바로 대답. 여럿이 한꺼번에 물으면 한 번만
+          await unseal(this.room.key, m);
+          if (!this.kt) this.kt = later(50, () => { this.kt = null; if (this.relay) this.beacon(); });
+          return;
+        }
         if (typeof m.d !== 'string' || m.d.length > 100) return;
         const id = await this.dev(m.d), L = this.live[id], D = this.devices[id], b = await unseal(L.key, m);
         L.seen = Date.now(); L.got = b.n;
@@ -165,11 +182,11 @@
     /** 잠깐 모았다가 공개 정보는 방 전체에 한 번, 비밀은 달라진 기기에만 보낸다 */
     flush() {
       if (this.ft) return;
-      this.ft = setTimeout(() => {
-        this.ft = 0; if (!this.relay) return;
+      this.ft = later(40, () => {
+        this.ft = null; if (!this.relay) return;
         const pn = this.pn; this.cast({ p: this.api.pub(), pn }).then(() => { this.sentPn = pn; });
         for (const id in this.live) if (Date.now() - this.live[id].seen < 40000) this.send(id);
-      }, 40);
+      });
     }
     async send(id, force, all) {
       const L = this.live[id], D = this.devices[id], body = { me: this.api.me(D.pid), ack: Object.fromEntries(Object.entries(D.acks || {}).slice(-6)) };
@@ -192,7 +209,7 @@
 
   /** 학생 쪽 */
   class Client {
-    constructor(code, keys, cb) { this.code = code; this.keys = keys; this.cb = cb; this.n = this.pn = 0; this.wait = {}; this.heard = 0; this.again = 0; this.last = 0; }
+    constructor(code, keys, cb) { this.code = code; this.keys = keys; this.cb = cb; this.n = this.pn = 0; this.wait = {}; this.heard = this.again = this.last = this.woke = this.fresh = 0; }
     async start() {
       this.id = (await sha(this.keys.pub)).slice(0, 24);
       this.room = await roomKeys(this.code);
@@ -208,9 +225,9 @@
     }
     /** 휴대폰을 다시 켰을 때: 바로 말을 걸어 보고, 3초 안에 대답이 없으면 연결을 새로 맺는다 */
     wake() {
-      if (!this.relay || this.waking) return;
-      const t = this.waking = Date.now(); this.knock(); this.hi();
-      setTimeout(() => { this.waking = 0; if (this.heard < t) this.relay.renew(); }, 3000);
+      const t = Date.now(); if (!this.relay || t - this.woke < 500) return; // 깨우는 신호는 여러 개가 한꺼번에 오기도 한다
+      this.woke = t; this.knock(); this.hi();
+      later(3000, () => { if (this.heard < t && this.fresh < t) { this.fresh = Date.now(); this.relay.renew(); } });
     }
     recv(t, m) { this.line = (this.line || Promise.resolve()).then(() => this.handle(t, m)); return this.line; }
     async knock() { this.relay.pub(this.room.topic + '/h', Object.assign({ k: 1 }, await seal(this.room.key, {}))); }

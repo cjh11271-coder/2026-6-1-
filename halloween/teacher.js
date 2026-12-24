@@ -18,7 +18,7 @@
   function pub() {
     const v = Engine.publicView(T.S, Date.now());
     v.players.forEach(p => { p.on = T.net ? T.net.online(p.id) : 0; });
-    if (v.phase === 'end') v.replay = T.S.secret.filter(s => s.turn);
+    if (v.phase === 'end') v.replay = T.S.secret.filter(s => s.turn).slice(-150); // 메시지 하나는 64KB까지
     return v;
   }
   let saveWarned = false;
@@ -144,7 +144,7 @@
       ${d ? `<section class="card"><h3>하던 게임이 있어요</h3><p>방 코드 <b>${d.code}</b> · ${d.S.round ? d.S.round + '라운드 ' : ''}${PHASES[d.S.phase][0]} · ${d.S.players.length}팀</p><button class="btn big" data-act="t-resume">이어서 하기</button></section>` : ''}
       <form class="card" data-submit="t-create"><h3>새 게임 만들기</h3><div class="grid3">
         <label>동맹 맺기 (분)<input id="c-al" type="number" min="0" max="60" step="0.5" value="5"></label><label>승점 나누기 (분)<input id="c-tr" type="number" min="0" max="60" step="0.5" value="2"></label><label>몰래 고르기 (분)<input id="c-pk" type="number" min="0" max="60" step="0.5" value="5"></label></div>
-        <p class="mut">제한 시간은 PPT에 적힌 대로예요. 0으로 하면 시계가 나오지 않아요. 시간이 끝나도 선생님이 버튼을 눌러야 넘어가요.</p><p class="note">한 판은 10팀이면 6라운드, 5팀이면 10라운드쯤 걸려요. 한 시간 수업 안에 끝내려면 승점 나누기 1분, 몰래 고르기 2분 정도로 줄여 보세요. 남으면 다음 시간에 이어서 할 수 있어요.</p><button class="btn big">새 방 만들기</button></form>
+        <p class="mut">제한 시간은 PPT에 적힌 대로예요. 0으로 하면 시계가 나오지 않아요. 시간이 끝나도 선생님이 버튼을 눌러야 넘어가요.</p><p class="note">한 판은 10팀이면 6라운드, 5팀이면 10라운드쯤 걸려요. 한 시간 수업 안에 끝내려면 승점 나누기 1분, 몰래 고르기 2분 정도로 줄여 보세요. 다 못 끝내면 다음 시간에 이어서 할 수 있어요.</p><button class="btn big">새 방 만들기</button></form>
       <section class="card"><h3>백업 파일로 이어 하기</h3><p class="mut">학교 컴퓨터가 초기화되거나 다른 컴퓨터에서 할 때 써요.</p><input type="file" id="bk" accept=".json,application/json" aria-label="백업 파일"><button class="btn ghost" data-act="t-import">불러오기</button></section></main>`;
   }
   function panel() {
